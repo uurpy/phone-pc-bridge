@@ -72,6 +72,23 @@ final class SecurePc {
         } catch (Exception ignored) { return false; }
     }
 
+    javax.net.ssl.SSLSocket openMouseSocket() throws IOException {
+        javax.net.ssl.SSLSocket socket = (javax.net.ssl.SSLSocket) sockets.createSocket();
+        try {
+            socket.setTcpNoDelay(true);
+            socket.connect(new java.net.InetSocketAddress(host, port), 1000);
+            socket.setSoTimeout(1500);
+            // The same pinned trust manager as open() verifies the PC before any credentials leave.
+            socket.startHandshake();
+            if (!matches(socket.getSession().getPeerCertificates()[0])) throw new IOException("Unpaired PC");
+            socket.setSoTimeout(400);
+            return socket;
+        } catch (IOException | RuntimeException e) {
+            try { socket.close(); } catch (IOException ignored) {}
+            throw e;
+        }
+    }
+
     HttpsURLConnection open(String path) throws IOException {
         if (!path.startsWith("/") || path.startsWith("//")) throw new IOException("Invalid path");
         HttpsURLConnection c = (HttpsURLConnection) new URL("https", host, port, path).openConnection(Proxy.NO_PROXY);

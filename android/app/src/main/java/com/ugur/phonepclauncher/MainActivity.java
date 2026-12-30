@@ -215,10 +215,15 @@ public class MainActivity extends Activity {
     private final ExecutorService mouseExecutor = Executors.newSingleThreadExecutor();
     // Kullanıcı eylemleri (düğmeler, ses, OBS) durum yoklamalarının arkasında beklemez.
     private final ExecutorService actionExecutor = Executors.newSingleThreadExecutor();
+    private final MouseStream mouseStream = new MouseStream();
     private final Object mouseLock = new Object();
-    private int mousePendingDx;
-    private int mousePendingDy;
-    private boolean mouseSenderActive;
+    private MotionBatch pendingMotion;
+    private volatile int inputGeneration;
+
+    private static final class MotionBatch {
+        int dx, dy;
+        long updated;
+    }
     private volatile String preferredServerIp;
     private volatile String pairedServerIp;
     private volatile int pairedServerPort = DEFAULT_SERVER_PORT;
@@ -1428,6 +1433,7 @@ public class MainActivity extends Activity {
 
     private void activate(SecurePc pc) {
         if (isDestroyed()) return;
+        resetMouse();
         pairedPc = pc;
         pairedServerIp = preferredServerIp = pc.host;
         pairedServerPort = pc.port;
@@ -1440,6 +1446,7 @@ public class MainActivity extends Activity {
 
     private void forgetPc() {
         if (pairingBusy.get()) { setActionStatus("Bağlantı işleminin bitmesini bekle"); return; }
+        resetMouse();
         pairedPc = null;
         pairedServerIp = preferredServerIp = null;
         getSharedPreferences(PREFS_CONNECTION, MODE_PRIVATE).edit().clear().apply();
@@ -1842,49 +1849,60 @@ public class MainActivity extends Activity {
     }
 
     private void mouseMove(int dx, int dy) {
-        if (dx == 0 && dy == 0) {
-            return;
-        }
-        // Her dokunma olayı ayrı istek üretmez; hareketler birikimde birleşir,
-        // gönderici tek isteğe sıkıştırıp gönderir. Kuyruk şişmez, imleç
-        // parmağın gerisinde birikmez.
+        SecurePc pc = pairedPc;
+        if (pc == null || (dx == 0 && dy == 0)) return;
         synchronized (mouseLock) {
-            mousePendingDx += dx;
-            mousePendingDy += dy;
-            if (mouseSenderActive) {
-                return;
+            long now = System.nanoTime();
+            if (pendingMotion == null) {
+                MotionBatch batch = new MotionBatch();
+                pendingMotion = batch;
+                int generation = inputGeneration;
+                mouseExecutor.execute(() -> sendMotion(pc, batch, generation));
             }
-            mouseSenderActive = true;
+            MotionBatch batch = pendingMotion;
+            if (now - batch.updated > 150_000_000L) batch.dx = batch.dy = 0;
+            batch.updated = now;
+            batch.dx = Math.max(-500, Math.min(500, batch.dx + dx));
+            batch.dy = Math.max(-1000, Math.min(1000, batch.dy + dy));
         }
-        mouseExecutor.execute(this::drainMouseMoves);
     }
 
-    private void drainMouseMoves() {
-        while (!mouseExecutor.isShutdown()) {
-            int dx;
-            int dy;
+    private void sendMotion(SecurePc pc, MotionBatch batch, int generation) {
+        try {
+            if (generation != inputGeneration || pc != pairedPc) return;
+            // Keep coalescing touch events during the handshake or a full send window.
+            mouseStream.prepare(pc);
             synchronized (mouseLock) {
-                dx = Math.max(-500, Math.min(500, mousePendingDx));
-                dy = Math.max(-1000, Math.min(1000, mousePendingDy));
-                mousePendingDx -= dx;
-                mousePendingDy -= dy;
-                if (dx == 0 && dy == 0) {
-                    mouseSenderActive = false;
-                    return;
-                }
+                if (pendingMotion == batch) pendingMotion = null;
+                if (generation != inputGeneration || System.nanoTime() - batch.updated > 150_000_000L) return;
             }
-            JSONObject payload = new JSONObject();
-            try {
-                payload.put("dx", dx);
-                payload.put("dy", dy);
-                sendMouseJsonTo("/mouse/move", payload, orderedServerIps());
-            } catch (Exception ignored) {
-                synchronized (mouseLock) {
-                    mousePendingDx = mousePendingDy = 0;
-                    mouseSenderActive = false;
-                }
-                return;
+            if (batch.dx != 0 || batch.dy != 0) mouseStream.move(batch.dx, batch.dy);
+        } catch (Exception ignored) {
+            // Never replay a relative movement after an ambiguous network failure.
+            mouseStream.close();
+        } finally {
+            synchronized (mouseLock) {
+                if (pendingMotion == batch) pendingMotion = null;
             }
+        }
+    }
+
+    private void queueInput(Runnable command) {
+        // Seal the current batch so later movement cannot jump ahead of this click/key.
+        synchronized (mouseLock) {
+            pendingMotion = null;
+            int generation = inputGeneration;
+            mouseExecutor.execute(() -> {
+                if (generation == inputGeneration) command.run();
+            });
+        }
+    }
+
+    private void resetMouse() {
+        synchronized (mouseLock) {
+            inputGeneration++;
+            pendingMotion = null;
+            if (!mouseExecutor.isShutdown()) mouseExecutor.execute(mouseStream::close);
         }
     }
 
@@ -1963,8 +1981,9 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {
             return;
         }
-        mouseExecutor.execute(() -> {
+        queueInput(() -> {
             try {
+                mouseStream.finishMoves();
                 sendMouseJson("/mouse/click", payload);
                 setActionStatus(getString(R.string.action_sent, label));
             } catch (Exception exception) {
@@ -1983,8 +2002,9 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {
             return;
         }
-        mouseExecutor.execute(() -> {
+        queueInput(() -> {
             try {
+                mouseStream.finishMoves();
                 sendMouseJson("/mouse/scroll", payload);
                 setActionStatus(getString(R.string.action_sent, label));
             } catch (Exception exception) {
@@ -2072,8 +2092,9 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {
             return;
         }
-        mouseExecutor.execute(() -> {
+        queueInput(() -> {
             try {
+                mouseStream.finishMoves();
                 sendMouseJson("/keyboard/key", payload);
                 setActionStatus(getString(R.string.action_key_sent, label));
             } catch (Exception exception) {
@@ -2095,8 +2116,9 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {
             return;
         }
-        mouseExecutor.execute(() -> {
+        queueInput(() -> {
             try {
+                mouseStream.finishMoves();
                 sendMouseJson("/keyboard/text", payload);
                 setActionStatus(getString(R.string.keyboard_text_sent));
             } catch (Exception exception) {
@@ -2118,6 +2140,13 @@ public class MainActivity extends Activity {
                     last[0] = event.getX();
                     last[1] = event.getY();
                     active[0] = true;
+                    SecurePc pc = pairedPc;
+                    int generation = inputGeneration;
+                    if (pc != null) mouseExecutor.execute(() -> {
+                        if (generation != inputGeneration) return;
+                        try { mouseStream.prepare(pc); }
+                        catch (Exception ignored) { mouseStream.close(); }
+                    });
                     return true;
                 case MotionEvent.ACTION_MOVE:
                     if (!active[0]) {
@@ -2625,6 +2654,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        resetMouse();
         resumed = false;
         uiHandler.removeCallbacks(pollTick);
         uiHandler.removeCallbacks(clockTicker);
@@ -2637,7 +2667,7 @@ public class MainActivity extends Activity {
         uiHandler.removeCallbacks(hideActionToast);
         polls.shutdownNow();
         executor.shutdownNow();
-        mouseExecutor.shutdownNow();
+        mouseExecutor.shutdown();
         wallpaperGeneration++;
         imageLoader.shutdownNow();
         deckIcons.close();
