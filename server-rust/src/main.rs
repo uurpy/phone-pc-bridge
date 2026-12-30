@@ -10,6 +10,7 @@
 // OBS uçları (/obs/scenes, /obs/scene/<ad>) obs.rs üzerinden WebSocket v5 ile konuşur.
 
 mod obs;
+mod steam;
 mod ui;
 
 use serde_json::{json, Value};
@@ -1135,12 +1136,8 @@ fn expand_env_vars(input: &str) -> String {
 
 fn launch_action(name: &str) -> ActionResult {
     let config = load_config();
-    let empty = Value::Null;
-    let actions = config.get("actions").unwrap_or(&empty);
-    let action = match actions.get(name) {
-        Some(action) => action.clone(),
-        None => return Err((404, "unknown action".to_string())),
-    };
+    let action = steam::resolve_action(&config, name)
+        .ok_or_else(|| (404, "unknown action".to_string()))?;
     let kind = str_field(&action, "kind");
     let kind = if kind.is_empty() { "executable" } else { kind };
     let target = expand_env_vars(str_field(&action, "target"));
@@ -1234,7 +1231,9 @@ fn launch_action(name: &str) -> ActionResult {
             launched("launched")
         }
         "protocol" => {
-            if is_allowed_url(&target) {
+            if name == "steam" && target.eq_ignore_ascii_case("steam://open/main") {
+                steam::launch(None).map_err(|e| (500, e))?;
+            } else if is_allowed_url(&target) {
                 shell_open(&target).map_err(|e| (500, e))?;
             } else {
                 spawn_command(
@@ -1312,13 +1311,7 @@ fn parse_vdf_value(line: &str, key: &str) -> Option<String> {
 fn steam_library_dirs() -> Vec<PathBuf> {
     let mut libs = Vec::new();
     let mut seen = HashSet::new();
-    let mut candidates = Vec::new();
-    for env_key in ["ProgramFiles(x86)", "ProgramFiles"] {
-        if let Ok(base) = std::env::var(env_key) {
-            candidates.push(PathBuf::from(base).join("Steam"));
-        }
-    }
-    for steam_root in candidates {
+    for steam_root in steam::roots() {
         if !steam_root.exists() {
             continue;
         }
@@ -1478,7 +1471,7 @@ fn launch_installed_app(id: &str) -> ActionResult {
         if appid.is_empty() || !appid.bytes().all(|b| b.is_ascii_digit()) {
             return Err((400, "invalid steam app id".into()));
         }
-        shell_open(&format!("steam://rungameid/{appid}")).map_err(|e| (500, e))?;
+        steam::launch(Some(appid)).map_err(|e| (500, e))?;
         return Ok((200, json!({"status": "launched", "app": id})));
     }
     if id.len() != 16 || !id.bytes().all(|byte| byte.is_ascii_hexdigit()) {
