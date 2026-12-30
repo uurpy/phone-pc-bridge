@@ -3,12 +3,13 @@
 // Phone PC Bridge - Rust sunucusu (doğrudan PC <-> Telefon köprüsü)
 // Telefon uygulaması bu sunucuya aynı ağdan (UDP keşif veya QR eşleşmesi) doğrudan bağlanır.
 //
-// Uçlar: GET /health, GET /status, GET /pair, GET /pair/info,
+// Uçlar: HTTPS GET /health, GET /status, POST /pair/enroll,
 // GET|PUT /volume, POST /launch/<action>,
 // POST /mouse/move|click|scroll, POST /keyboard/key, POST /keyboard/text
 // UDP keşif: PHONE_PC_BRIDGE_DISCOVER -> JSON yanıt (bkz. discovery_loop)
 // OBS uçları (/obs/scenes, /obs/scene/<ad>) obs.rs üzerinden WebSocket v5 ile konuşur.
 
+mod security;
 mod obs;
 mod steam;
 mod ui;
@@ -20,7 +21,6 @@ use std::ffi::c_void;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{IpAddr, TcpListener, TcpStream, UdpSocket};
 use std::path::{Path, PathBuf};
-use std::os::windows::ffi::OsStrExt;
 use std::os::windows::process::CommandExt;
 use std::hash::{Hash, Hasher};
 use std::process::{Command, Stdio};
@@ -40,9 +40,8 @@ use windows::Win32::System::WinRT::{RoInitialize, RO_INIT_MULTITHREADED};
 
 const DEFAULT_SERVER_PORT: u16 = 8765;
 const DISCOVERY_MESSAGE: &str = "PHONE_PC_BRIDGE_DISCOVER";
-const TOKEN_ENV: &str = "PHONE_PC_BRIDGE_TOKEN";
-const LEGACY_TOKEN_ENV: &str = "PHONE_PC_LAUNCHER_TOKEN";
-const BEARER_PREFIX: &str = "Bearer ";
+static SECURITY: OnceLock<security::Security> = OnceLock::new();
+fn security() -> &'static security::Security { SECURITY.get().expect("security initialized") }
 
 // ---------------------------------------------------------------- Win32 FFI
 
@@ -796,26 +795,9 @@ fn get_system_status() -> Value {
 // ------------------------------------------------------------------ Yapılandırma
 
 fn config_path() -> PathBuf {
-    let mut candidates: Vec<PathBuf> = Vec::new();
-    if let Some(arg) = std::env::args().nth(1) {
-        candidates.push(PathBuf::from(arg));
-    }
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            candidates.push(dir.join("actions.json"));
-        }
-    }
-    if let Ok(cwd) = std::env::current_dir() {
-        candidates.push(cwd.join("actions.json"));
-        candidates.push(cwd.join("server").join("actions.json"));
-        candidates.push(cwd.join("..").join("server").join("actions.json"));
-    }
-    for candidate in candidates {
-        if candidate.exists() {
-            return candidate;
-        }
-    }
-    PathBuf::from("actions.json")
+    std::env::args_os().nth(1).map(PathBuf::from)
+        .or_else(|| std::env::current_exe().ok().map(|p| p.with_file_name("actions.json")))
+        .unwrap_or_default()
 }
 
 const DEFAULT_ACTIONS_JSON: &str = include_str!("../../server/actions.json");
@@ -855,9 +837,8 @@ fn push_ipv4_token(token: &str, result: &mut Vec<String>, seen: &mut HashSet<Str
             Err(_) => return,
         }
     }
-    // Loopback, geçersiz, link-local ve maske/broadcast adreslerini koyma.
-    if octets[0] == 0 || octets[0] == 127 || octets[0] == 255
-        || (octets[0] == 169 && octets[1] == 254) {
+    let ip = std::net::Ipv4Addr::from(octets);
+    if !(ip.is_private() || ip.is_link_local()) {
         return;
     }
     if seen.insert(token.to_string()) {
@@ -895,72 +876,6 @@ fn local_ipv4_addresses() -> Vec<String> {
         push_ipv4_token(&token, &mut result, &mut seen);
     }
     result
-}
-
-fn pairing_payload(ip: &str, port: u16) -> String {
-    format!("phonepcbridge://pair?host={ip}&port={port}")
-}
-
-fn render_qr_svg(payload: &str) -> String {
-    let Ok(code) = qrcode::QrCode::new(payload.as_bytes()) else {
-        return format!("<div class='qr'>{payload}</div>");
-    };
-    let width = code.width();
-    let colors = code.to_colors();
-    let quiet = 2usize;
-    let total = width + quiet * 2;
-    let mut rects = String::new();
-    for y in 0..width {
-        for x in 0..width {
-            if colors[y * width + x] == qrcode::Color::Dark {
-                rects.push_str(&format!(
-                    "<rect x='{}' y='{}' width='1' height='1'/>",
-                    x + quiet,
-                    y + quiet
-                ));
-            }
-        }
-    }
-    format!(
-        "<div class='qr'><svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {total} {total}' shape-rendering='crispEdges'>\
-         <rect width='{total}' height='{total}' fill='#ffffff'/>\
-         <g fill='#111827'>{rects}</g></svg></div>"
-    )
-}
-
-fn pair_page(port: u16, discovery_port: u16) -> String {
-    let mut addresses = local_ipv4_addresses();
-    if addresses.is_empty() {
-        addresses.push("127.0.0.1".to_string());
-    }
-    let pc_name = std::env::var("COMPUTERNAME").unwrap_or_else(|_| "PC".to_string());
-    let mut cards = String::new();
-    for ip in &addresses {
-        let endpoint = format!("{ip}:{port}");
-        let payload = pairing_payload(ip, port);
-        cards.push_str(&format!(
-            "<section class='card'><h2>{endpoint}</h2>{}\
-             <p>Adres: <code>{endpoint}</code></p>\
-             <p class='muted'>Eşleştirme verisi: <code>{payload}</code></p></section>",
-            render_qr_svg(&payload)
-        ));
-    }
-    format!(
-        "<!doctype html><html lang='tr'><head><meta charset='utf-8'>\
-         <meta name='viewport' content='width=device-width,initial-scale=1'>\
-         <title>Phone PC Bridge — Eşleştirme ({pc_name})</title>\
-         <style>body{{font-family:system-ui,sans-serif;background:#111827;color:#f9fafb;margin:24px}}\
-         .card{{background:#1f2937;border-radius:16px;padding:18px;margin:16px 0;max-width:440px}}\
-         .qr{{background:#fff;border-radius:12px;padding:12px;display:inline-block}}\
-         .qr svg{{width:min(280px,75vw);height:auto;display:block}}\
-         code{{background:#111827;padding:2px 6px;border-radius:6px}}code,.muted{{overflow-wrap:anywhere}}.muted{{color:#d1d5db}}</style></head>\
-         <body><h1>Telefonu PC’ye Eşleştir ({pc_name})</h1>\
-         <p>Telefon uygulamasındaki <strong>QR Tara</strong> düğmesiyle kodu okut ya da telefon kamerasını kullan. \
-         Alternatif olarak aynı Wi‑Fi / USB ağında <strong>Ağda bul</strong> düğmesine dokunabilirsin.</p>\
-         {cards}\
-         <p class='muted'>UDP keşif portu: {discovery_port} • Doğrudan yerel ağ köprüsü</p>\
-         </body></html>"
-    )
 }
 
 fn str_field<'a>(value: &'a Value, key: &str) -> &'a str {
@@ -1264,12 +1179,7 @@ fn launch_action(name: &str) -> ActionResult {
             } else if is_allowed_url(&target) {
                 shell_open(&target).map_err(|e| (500, e))?;
             } else {
-                spawn_command(
-                    Command::new("cmd.exe")
-                        .args(["/d", "/c", "start", ""])
-                        .arg(&target),
-                )
-                .map_err(|e| (500, e))?;
+                return Err((400, "Unsupported protocol".to_string()));
             }
             launched("launched")
         }
@@ -1775,45 +1685,9 @@ fn extract_icon(shortcut: &Path) -> Result<Vec<u8>, String> {
 struct Request {
     method: String,
     path: String,
-    query: String,
     body: Vec<u8>,
     close: bool,
     authorization: Option<String>,
-}
-
-fn configured_token() -> Option<String> {
-    // Token yalnızca çalışma zamanı ortamından okunur; atanmamışsa kapalı kalır.
-    let token = std::env::var(TOKEN_ENV)
-        .ok()
-        .filter(|v| !v.is_empty())
-        .or_else(|| std::env::var(LEGACY_TOKEN_ENV).ok().filter(|v| !v.is_empty()))
-        .unwrap_or_default();
-    if token.is_empty() {
-        None
-    } else {
-        Some(token)
-    }
-}
-
-fn token_matches(request: &Request, expected: &str) -> bool {
-    let presented = request
-        .authorization
-        .as_deref()
-        .and_then(|header| header.strip_prefix(BEARER_PREFIX))
-        .unwrap_or("");
-    // Sabit zamanlı karşılaştırma: önce uzunluk kontrolü, sonra tüm baytların
-    // XOR ile biriktirilmesi. Yeni bağımlılık gerektirmez; boş/eksik token
-    // (uzunluk uyuşmadığından) reddedilir.
-    let presented = presented.as_bytes();
-    let expected = expected.as_bytes();
-    if presented.len() != expected.len() {
-        return false;
-    }
-    let mut diff = 0u8;
-    for (a, b) in presented.iter().zip(expected.iter()) {
-        diff |= *a ^ *b;
-    }
-    diff == 0
 }
 
 fn percent_decode(input: &str) -> String {
@@ -1837,7 +1711,8 @@ fn percent_decode(input: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-fn read_request(reader: &mut BufReader<TcpStream>) -> Option<Request> {
+fn read_request(input: &mut impl BufRead) -> Option<Request> {
+    let mut reader = input.take(16 * 1024);
     let mut request_line = String::new();
     loop {
         request_line.clear();
@@ -1856,7 +1731,7 @@ fn read_request(reader: &mut BufReader<TcpStream>) -> Option<Request> {
     let target = parts.next()?.to_string();
     let version = parts.next().unwrap_or("HTTP/1.0").to_string();
 
-    let mut content_length: usize = 0;
+    let mut content_length = None;
     let mut close = version == "HTTP/1.0";
     let mut authorization: Option<String> = None;
     loop {
@@ -1866,6 +1741,7 @@ fn read_request(reader: &mut BufReader<TcpStream>) -> Option<Request> {
             Ok(_) => {}
             Err(_) => return None,
         }
+        if !line.ends_with('\n') { return None; }
         let trimmed = line.trim_end();
         if trimmed.is_empty() {
             break;
@@ -1874,28 +1750,31 @@ fn read_request(reader: &mut BufReader<TcpStream>) -> Option<Request> {
             let name = name.trim().to_ascii_lowercase();
             let value = value.trim();
             if name == "content-length" {
-                content_length = value.parse().unwrap_or(0);
+                if content_length.is_some() { return None; }
+                content_length = Some(value.parse::<usize>().ok()?);
+            } else if name == "transfer-encoding" {
+                return None;
             } else if name == "connection" && value.eq_ignore_ascii_case("close") {
                 close = true;
             } else if name == "authorization" {
+                if authorization.is_some() { return None; }
                 authorization = Some(value.to_string());
             }
         }
     }
+    let content_length = content_length.unwrap_or(0);
     if content_length > 1024 * 1024 {
         return None;
     }
     let mut body = vec![0u8; content_length];
-    if content_length > 0 && reader.read_exact(&mut body).is_err() {
+    if content_length > 0 && input.read_exact(&mut body).is_err() {
         return None;
     }
     let mut parts = target.splitn(2, '?');
     let path = parts.next().unwrap_or("").to_string();
-    let query = parts.next().unwrap_or("").to_string();
     Some(Request {
         method,
         path,
-        query,
         body,
         close,
         authorization,
@@ -2212,7 +2091,7 @@ fn status_text(code: u16) -> &'static str {
     }
 }
 
-fn write_response(writer: &mut TcpStream, code: u16, payload: &Value, close: bool) -> bool {
+fn write_response(writer: &mut impl Write, code: u16, payload: &Value, close: bool) -> bool {
     let body = serde_json::to_vec(payload).unwrap_or_default();
     let head = format!(
         "HTTP/1.1 {} {}\r\n\
@@ -2232,7 +2111,7 @@ fn write_response(writer: &mut TcpStream, code: u16, payload: &Value, close: boo
 }
 
 fn write_binary_response(
-    writer: &mut TcpStream,
+    writer: &mut impl Write,
     code: u16,
     content_type: &str,
     body: &[u8],
@@ -2256,46 +2135,7 @@ fn write_binary_response(
         && writer.flush().is_ok()
 }
 
-fn query_u32(query: &str, key: &str, default: u32) -> u32 {
-    for pair in query.split('&') {
-        if let Some((k, v)) = pair.split_once('=') {
-            if k == key {
-                if let Ok(parsed) = v.parse::<u32>() {
-                    return parsed;
-                }
-            }
-        }
-    }
-    default
-}
-
-fn is_authorized(request: &Request) -> bool {
-    match configured_token() {
-        Some(expected) => token_matches(request, &expected),
-        None => true,
-    }
-}
-
-fn write_html_response(writer: &mut TcpStream, code: u16, html: &str, close: bool) -> bool {
-    let body = html.as_bytes();
-    let head = format!(
-        "HTTP/1.1 {} {}\r\n\
-         Content-Type: text/html; charset=utf-8\r\n\
-         Content-Length: {}\r\n\
-         Cache-Control: no-store\r\n\
-         Connection: {}\r\n\
-         \r\n",
-        code,
-        status_text(code),
-        body.len(),
-        if close { "close" } else { "keep-alive" }
-    );
-    writer.write_all(head.as_bytes()).is_ok()
-        && writer.write_all(body).is_ok()
-        && writer.flush().is_ok()
-}
-
-fn handle_connection(stream: TcpStream) {
+fn handle_connection(stream: TcpStream, auth: &security::Security) {
     let allowed = stream.peer_addr().ok().map(|address| match address.ip() {
         IpAddr::V4(ip) => {
             ip.is_loopback() || ip.is_private() || ip.is_link_local()
@@ -2305,57 +2145,50 @@ fn handle_connection(stream: TcpStream) {
     if !allowed { return; }
     // Küçük istek/yanıtlarda Nagle gecikmesini kapat.
     let _ = stream.set_nodelay(true);
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(60)));
-    let mut writer = match stream.try_clone() {
-        Ok(writer) => writer,
-        Err(_) => return,
-    };
-    let mut reader = BufReader::new(stream);
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(12)));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(12)));
+    let Ok(conn) = rustls::ServerConnection::new(auth.tls.clone()) else { return };
+    let mut reader = BufReader::new(rustls::StreamOwned::new(conn, stream));
     loop {
         let request = match read_request(&mut reader) {
             Some(request) => request,
             None => break,
         };
         let close = request.close;
-        // Sunucu tokeni atanmamışsa hiçbir uç açılmaz (fail closed).
-        if request.method == "GET" && (request.path == "/pair" || request.path == "/pair.html") {
-            let config = load_config();
-            let port = configured_port(&config);
-            let discovery_port = configured_discovery_port(&config, port);
-            let html = pair_page(port, discovery_port);
-            if !write_html_response(&mut writer, 200, &html, close) || close {
-                break;
-            }
-            continue;
+        let writer = reader.get_mut();
+        if request.method == "POST" && request.path == "/pair/enroll" {
+            let code = request.authorization.as_deref().and_then(|v| v.strip_prefix("Pair ")).unwrap_or("");
+            let (status, body) = match auth.enroll(code) {
+                Some(token) => (200, json!({"token":token})),
+                None => (401, json!({"error":"invalid or expired pairing code"})),
+            };
+            let _ = write_response(writer, status, &body, true);
+            break;
         }
-        let public = request.method == "GET"
-            && (request.path == "/health" || request.path == "/pair/info");
-        if !public && !is_authorized(&request) {
+        if !auth.authorized(request.authorization.as_deref()) {
             let err = json!({ "error": "unauthorized" });
-            if !write_response(&mut writer, 401, &err, close) || close {
-                break;
-            }
-            continue;
+            let _ = write_response(writer, 401, &err, true);
+            break;
         }
         if request.method == "GET" && request.path.starts_with("/app-icon/") {
             match installed_app_icon(&request.path["/app-icon/".len()..]) {
                 Ok(data) => {
                     let mime = if data.starts_with(&[0xff, 0xd8]) { "image/jpeg" } else { "image/png" };
-                    if !write_binary_response(&mut writer, 200, mime, &data, close) || close { break; }
+                    if !write_binary_response(writer, 200, mime, &data, close) || close { break; }
                 }
-                Err(_) => { let err = json!({"error":"icon unavailable"}); if !write_response(&mut writer, 404, &err, close) || close { break; } }
+                Err(_) => { let err = json!({"error":"icon unavailable"}); if !write_response(writer, 404, &err, close) || close { break; } }
             }
             continue;
         }
         let (code, payload) = handle(&request);
-        if !write_response(&mut writer, code, &payload, close) || close {
+        if !write_response(writer, code, &payload, close) || close {
             break;
         }
     }
 }
 
 fn adb_candidates() -> Vec<PathBuf> {
-    let mut candidates = vec![PathBuf::from("adb")];
+    let mut candidates = Vec::new();
     if let Ok(local) = std::env::var("LOCALAPPDATA") {
         candidates.push(
             PathBuf::from(local)
@@ -2410,19 +2243,19 @@ fn discovery_loop(port: u16, discovery_port: u16) {
             return;
         }
     };
-    let name = std::env::var("COMPUTERNAME").unwrap_or_default();
     let mut buffer = [0u8; 1024];
     loop {
         match socket.recv_from(&mut buffer) {
             Ok((len, source)) => {
                 let message = String::from_utf8_lossy(&buffer[..len]);
-                if message.contains(DISCOVERY_MESSAGE) {
+                if !matches!(source.ip(), IpAddr::V4(ip) if ip.is_private() || ip.is_loopback() || ip.is_link_local()) { continue; }
+                if message.trim() == DISCOVERY_MESSAGE {
                     let payload = json!({
                         "app": "phone-pc-bridge",
-                        "version": 1,
+                        "version": 2,
                         "port": port,
                         "discoveryPort": discovery_port,
-                        "name": name,
+                        "secure": true,
                     })
                     .to_string();
                     let _ = socket.send_to(payload.as_bytes(), source);
@@ -2465,17 +2298,12 @@ fn main() {
         }
     };
     let discovery_port = configured_discovery_port(&config, port);
-    println!("Phone PC Bridge (Rust) listening on http://{host}:{port} config={}", config_path().display());
+    let Ok(identity) = security::Security::load() else {
+        ui::show_error("Phone PC Bridge", "Bridge zaten açık olabilir. Sistem tepsisini kontrol et. Güvenli kimlik açılamadığı için yeni sunucu başlatılmadı.");
+        return;
+    };
+    if SECURITY.set(identity).is_err() { return; }
     let addrs = local_ipv4_addresses();
-    if addrs.is_empty() {
-        println!("Eşleştirme (QR): http://127.0.0.1:{port}/pair (UDP keşif: {discovery_port})");
-    } else {
-        for ip in &addrs {
-            println!("Eşleştirme (QR): http://{ip}:{port}/pair");
-        }
-        println!("UDP keşif portu: {discovery_port}");
-    }
-    let _ = std::io::stdout().flush();
     std::thread::spawn(media_status_loop);
     std::thread::spawn(move || adb_reverse_loop(port));
     std::thread::spawn(move || discovery_loop(port, discovery_port));
@@ -2483,7 +2311,21 @@ fn main() {
         for stream in listener.incoming() {
             match stream {
                 Ok(stream) => {
-                    std::thread::spawn(move || handle_connection(stream));
+                    use std::sync::atomic::{AtomicUsize, Ordering};
+                    static ACTIVE: AtomicUsize = AtomicUsize::new(0);
+                    if ACTIVE.fetch_add(1, Ordering::Relaxed) >= 48 {
+                        ACTIVE.fetch_sub(1, Ordering::Relaxed);
+                        continue;
+                    }
+                    struct Slot;
+                    impl Drop for Slot {
+                        fn drop(&mut self) { ACTIVE.fetch_sub(1, Ordering::Relaxed); }
+                    }
+                    let slot = Slot;
+                    let _ = std::thread::Builder::new().spawn(move || {
+                        let _slot = slot;
+                        handle_connection(stream, security());
+                    });
                 }
                 Err(_) => continue,
             }

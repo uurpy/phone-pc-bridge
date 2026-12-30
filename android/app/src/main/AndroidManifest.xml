@@ -6,7 +6,7 @@
     <application
         android:allowBackup="false"
         android:label="PC Bridge"
-        android:usesCleartextTraffic="true"
+        android:usesCleartextTraffic="false"
         android:theme="@style/Theme.PhonePcLauncher">
         <activity
             android:name=".MainActivity"
@@ -14,13 +14,6 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="phonepcbridge" android:host="pair" />
-                <data android:scheme="phonepclauncher" android:host="pair" />
             </intent-filter>
         </activity>
         <activity

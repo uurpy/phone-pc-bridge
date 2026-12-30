@@ -8,6 +8,11 @@ name = "phone-pc-bridge-rust"
 path = "src/main.rs"
 
 [dependencies]
+rustls = { version = "0.23.49", default-features = false, features = ["std", "ring", "tls12"] }
+rcgen = { version = "0.14", default-features = false, features = ["ring", "crypto"] }
+ring = "0.17"
+subtle = "2.6"
+windows-sys = { version = "0.61", features = ["Win32_Security_Cryptography", "Win32_Foundation", "Win32_Storage_FileSystem"] }
 base64 = "0.22"
 qrcode = { version = "0.14", default-features = false }
 serde_json = "1"

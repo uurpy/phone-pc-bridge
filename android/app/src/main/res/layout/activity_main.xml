@@ -1042,86 +1042,21 @@
                             android:textColor="@color/deck_muted"
                             android:textSize="12sp" />
 
-                        <EditText
-                            android:id="@+id/pcEndpointInput"
-                            android:layout_width="match_parent"
-                            android:layout_height="48dp"
-                            android:layout_marginTop="12dp"
-                            android:background="@drawable/bg_deck_key"
-                            android:hint="@string/pairing_endpoint_hint"
-                            android:imeOptions="actionDone"
-                            android:inputType="text"
-                            android:maxLines="1"
-                            android:paddingStart="14dp"
-                            android:paddingEnd="14dp"
-                            android:textColor="@color/deck_text"
-                            android:textColorHint="@color/deck_muted"
-                            android:textSize="14sp" />
-
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:orientation="horizontal">
-                            <Button
-                                android:id="@+id/pcPairSaveButton"
-                                style="@style/DeckKeyAccent"
-                                android:layout_width="0dp"
-                                android:layout_height="48dp"
-                                android:layout_weight="1"
-                                android:text="@string/pairing_save" />
-                            <Button
-                                android:id="@+id/pcDiscoverButton"
-                                style="@style/DeckKey"
-                                android:layout_width="0dp"
-                                android:layout_height="48dp"
-                                android:layout_weight="1"
-                                android:text="@string/pairing_discover" />
-                            <Button
-                                android:id="@+id/pcQrScanButton"
-                                style="@style/DeckKeyAccent"
-                                android:layout_width="0dp"
-                                android:layout_height="48dp"
-                                android:layout_weight="1"
-                                android:text="@string/pairing_scan_qr" />
+                            android:orientation="horizontal"
+                            android:layout_marginTop="12dp">
+                            <Button android:id="@+id/pcQrScanButton" style="@style/DeckKeyAccent"
+                                android:layout_width="0dp" android:layout_height="52dp" android:layout_weight="1"
+                                android:text="Yeni PC bağla" />
+                            <Button android:id="@+id/pcDiscoverButton" style="@style/DeckKey"
+                                android:layout_width="0dp" android:layout_height="52dp" android:layout_weight="1"
+                                android:text="Ağda bul" />
                         </LinearLayout>
-
-                        <EditText
-                            android:id="@+id/pcTokenInput"
-                            android:layout_width="match_parent"
-                            android:layout_height="48dp"
-                            android:layout_marginTop="10dp"
-                            android:background="@drawable/bg_deck_key"
-                            android:hint="@string/pairing_token_hint"
-                            android:imeOptions="actionDone"
-                            android:inputType="textPassword"
-                            android:maxLines="1"
-                            android:paddingStart="14dp"
-                            android:paddingEnd="14dp"
-                            android:textColor="@color/deck_text"
-                            android:textColorHint="@color/deck_muted"
-                            android:textSize="14sp" />
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:orientation="horizontal">
-                            <Button
-                                android:id="@+id/pcTokenSaveButton"
-                                style="@style/DeckKeyAccent"
-                                android:layout_width="0dp"
-                                android:layout_height="46dp"
-                                android:layout_weight="1"
-                                android:text="@string/pairing_token_save" />
-                            <Button
-                                android:id="@+id/pcTokenClearButton"
-                                style="@style/DeckKey"
-                                android:layout_width="0dp"
-                                android:layout_height="46dp"
-                                android:layout_weight="1"
-                                android:text="@string/pairing_token_clear" />
-                        </LinearLayout>
+                        <Button android:id="@+id/pcForgetButton" style="@style/DeckKeyDanger"
+                            android:layout_width="match_parent" android:layout_height="48dp"
+                            android:text="Bu PC’yi unut" />
 
                         <TextView
                             android:id="@+id/pcEndpointText"
@@ -1178,26 +1113,41 @@
                                 android:text="Görseli kaldır" />
                         </LinearLayout>
 
-                        <RadioGroup
-                            android:id="@+id/wallpaperMode"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="horizontal">
-                            <RadioButton
-                                android:id="@+id/wallpaperFill"
-                                android:layout_width="0dp"
-                                android:layout_weight="1"
-                                android:layout_height="48dp"
-                                android:text="Doldur"
-                                android:textColor="@color/deck_text" />
-                            <RadioButton
-                                android:id="@+id/wallpaperFit"
-                                android:layout_width="0dp"
-                                android:layout_weight="1"
-                                android:layout_height="48dp"
-                                android:text="Sığdır"
-                                android:textColor="@color/deck_text" />
-                        </RadioGroup>
+                        <LinearLayout
+                            android:id="@+id/portraitModeRow"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:orientation="horizontal" android:gravity="center_vertical">
+                            <TextView android:layout_width="0dp" android:layout_height="wrap_content"
+                                android:layout_weight="1" android:textColor="@color/deck_text" android:text="Dikey" />
+                            <RadioGroup android:id="@+id/portraitMode" android:saveEnabled="false"
+                                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:orientation="horizontal">
+                                <RadioButton android:id="@+id/portraitFit" android:saveEnabled="false"
+                                    android:layout_width="wrap_content" android:layout_height="48dp"
+                                    android:paddingEnd="10dp" android:text="Sığdır" android:textColor="@color/deck_text" />
+                                <RadioButton android:id="@+id/portraitFill" android:saveEnabled="false"
+                                    android:layout_width="wrap_content" android:layout_height="48dp"
+                                    android:text="Doldur" android:textColor="@color/deck_text" />
+                            </RadioGroup>
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:id="@+id/landscapeModeRow"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:orientation="horizontal" android:gravity="center_vertical">
+                            <TextView android:layout_width="0dp" android:layout_height="wrap_content"
+                                android:layout_weight="1" android:textColor="@color/deck_text" android:text="Yatay" />
+                            <RadioGroup android:id="@+id/landscapeMode" android:saveEnabled="false"
+                                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:orientation="horizontal">
+                                <RadioButton android:id="@+id/landscapeFit" android:saveEnabled="false"
+                                    android:layout_width="wrap_content" android:layout_height="48dp"
+                                    android:paddingEnd="10dp" android:text="Sığdır" android:textColor="@color/deck_text" />
+                                <RadioButton android:id="@+id/landscapeFill" android:saveEnabled="false"
+                                    android:layout_width="wrap_content" android:layout_height="48dp"
+                                    android:text="Doldur" android:textColor="@color/deck_text" />
+                            </RadioGroup>
+                        </LinearLayout>
 
                         <TextView
                             android:layout_width="match_parent"
@@ -1402,117 +1352,35 @@
         android:textSize="13sp"
         android:visibility="gone" />
 
-    <!-- FIRST-RUN PAIRING GATE OVERLAY -->
-    <ScrollView
-        android:id="@+id/pairingGateOverlay"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="#F5121110"
-        android:clickable="true"
-        android:focusable="true"
-        android:fillViewport="true"
-        android:visibility="gone">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center"
-            android:orientation="vertical"
-            android:padding="24dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:background="@drawable/bg_media_panel"
-                android:maxWidth="460dp"
-                android:orientation="vertical"
-                android:padding="22dp">
-
-                <TextView
-                    style="@style/SectionHeading"
-                    android:text="PC KÖPRÜSÜNÜ BAĞLA"
-                    android:textSize="18sp" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="Devam etmek için bilgisayarındaki /pair QR kodunu okut veya aynı ağdaki açık PC Bridge uygulamasını bul."
-                    android:textColor="@color/deck_muted"
-                    android:textSize="13sp" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:orientation="horizontal">
-
-                    <Button
-                        android:id="@+id/gateQrScanButton"
-                        style="@style/DeckKeyAccent"
-                        android:layout_width="0dp"
-                        android:layout_height="52dp"
-                        android:layout_weight="1"
-                        android:text="@string/pairing_scan_qr" />
-
-                    <Button
-                        android:id="@+id/gateDiscoverButton"
-                        style="@style/DeckKey"
-                        android:layout_width="0dp"
-                        android:layout_height="52dp"
-                        android:layout_marginStart="8dp"
-                        android:layout_weight="1"
-                        android:text="@string/pairing_discover" />
-                </LinearLayout>
-
-                <EditText
-                    android:id="@+id/gateEndpointInput"
-                    android:layout_width="match_parent"
-                    android:layout_height="48dp"
-                    android:layout_marginTop="14dp"
-                    android:background="@drawable/bg_deck_key"
-                    android:hint="@string/pairing_endpoint_hint"
-                    android:imeOptions="actionDone"
-                    android:inputType="text"
-                    android:maxLines="1"
-                    android:paddingStart="14dp"
-                    android:paddingEnd="14dp"
-                    android:textColor="@color/deck_text"
-                    android:textColorHint="@color/deck_muted"
-                    android:textSize="14sp" />
-
-                <EditText
-                    android:id="@+id/gateTokenInput"
-                    android:layout_width="match_parent"
-                    android:layout_height="48dp"
-                    android:layout_marginTop="8dp"
-                    android:background="@drawable/bg_deck_key"
-                    android:hint="@string/pairing_token_hint"
-                    android:imeOptions="actionDone"
-                    android:inputType="textPassword"
-                    android:maxLines="1"
-                    android:paddingStart="14dp"
-                    android:paddingEnd="14dp"
-                    android:textColor="@color/deck_text"
-                    android:textColorHint="@color/deck_muted"
-                    android:textSize="14sp" />
-
-                <Button
-                    android:id="@+id/gatePairSaveButton"
-                    style="@style/DeckKeyAccent"
-                    android:layout_width="match_parent"
-                    android:layout_height="48dp"
-                    android:layout_marginTop="10dp"
-                    android:text="@string/pairing_save" />
-
-                <TextView
-                    android:id="@+id/gateStatusText"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:textColor="@color/deck_amber"
-                    android:textSize="12sp" />
-            </LinearLayout>
+    <ScrollView android:id="@+id/pairingGateOverlay"
+        android:layout_width="match_parent" android:layout_height="match_parent"
+        android:background="@drawable/bg_secure_pair" android:clickable="true"
+        android:focusable="true" android:fillViewport="true">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center" android:orientation="vertical" android:padding="24dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="PHONE PC BRIDGE" android:textColor="#FFAB81" android:textSize="12sp"
+                android:letterSpacing="0.18" android:textStyle="bold" />
+            <ImageView android:layout_width="142dp" android:layout_height="100dp"
+                android:layout_marginTop="24dp" android:src="@drawable/ic_pair_devices"
+                android:importantForAccessibility="no" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="Bilgisayarını bağla" android:gravity="center"
+                android:layout_marginTop="16dp" android:textColor="@color/deck_text"
+                android:textSize="26sp" android:textStyle="bold" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:maxWidth="360dp" android:layout_marginTop="12dp" android:lineSpacingExtra="4dp"
+                android:gravity="center" android:textColor="#CCC4BE" android:textSize="15sp"
+                android:text="Telefonu ve PC’yi aynı ağa bağla. PC’de Bridge’i aç, Yeni QR’a bas ve kodu buradan tara." />
+            <Button android:id="@+id/gateQrScanButton" style="@style/DeckKeyMediaPrimary"
+                android:layout_width="match_parent" android:maxWidth="360dp" android:layout_height="56dp"
+                android:layout_marginTop="28dp" android:textSize="16sp" android:text="QR kodunu tara" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="12dp" android:gravity="center" android:textColor="@color/deck_mint"
+                android:textSize="13sp" android:text="Tek kullanımlık kod  ·  2 dakika geçerli" />
+            <TextView android:id="@+id/gateStatusText" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginTop="14dp"
+                android:gravity="center" android:textColor="#FFAB81" android:textSize="14sp" />
         </LinearLayout>
     </ScrollView>
 </FrameLayout>

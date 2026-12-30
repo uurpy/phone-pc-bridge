@@ -1,5 +1,4 @@
 use qrcode::{Color, QrCode};
-use std::process::Command;
 use std::sync::Mutex;
 use windows::core::w;
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
@@ -14,7 +13,7 @@ use windows::Win32::UI::Shell::{
     Shell_NotifyIconW, NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NOTIFYICONDATAW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DispatchMessageW,
+    SetTimer, WM_TIMER, MB_YESNO, IDYES, AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DispatchMessageW,
     GetCursorPos, GetMessageW, LoadCursorW, LoadIconW, MessageBoxW, PostQuitMessage,
     RegisterClassW, SetForegroundWindow, ShowWindow, TrackPopupMenu, TranslateMessage,
     BS_PUSHBUTTON, CW_USEDEFAULT, HMENU, IDC_ARROW, IDI_APPLICATION, MB_ICONERROR, MB_OK,
@@ -28,7 +27,8 @@ const ID_TRAY_OPEN: usize = 1001;
 const ID_TRAY_EXIT: usize = 1002;
 const ID_BTN_NEXT_IP: usize = 2001;
 const ID_BTN_TRAY: usize = 2002;
-const ID_BTN_BROWSER: usize = 2003;
+const ID_BTN_PAIR: usize = 2003;
+const ID_BTN_REVOKE: usize = 2005;
 const ID_BTN_EXIT: usize = 2004;
 
 struct UiState {
@@ -53,7 +53,7 @@ fn current_endpoint_and_payload() -> (String, String, String, u16, u16, usize) {
             .get(st.selected_idx)
             .cloned()
             .unwrap_or_else(|| "127.0.0.1".to_string());
-        let payload = format!("phonepcbridge://pair?host={ip}&port={}", st.port);
+        let payload = super::security().payload(&ip, st.port);
         (
             ip,
             payload,
@@ -65,7 +65,7 @@ fn current_endpoint_and_payload() -> (String, String, String, u16, u16, usize) {
     } else {
         (
             "127.0.0.1".to_string(),
-            "phonepcbridge://pair?host=127.0.0.1&port=8765".to_string(),
+            String::new(),
             "PC".to_string(),
             8765,
             8766,
@@ -122,7 +122,7 @@ unsafe fn create_button(
     );
 }
 
-unsafe fn draw_ui(hwnd: HWND, hdc: HDC) {
+unsafe fn draw_ui(_hwnd: HWND, hdc: HDC) {
     let (ip, payload, pc_name, port, discovery_port, addr_count) = current_endpoint_and_payload();
 
     let bg_brush: HBRUSH = CreateSolidBrush(COLORREF(0x00151312));
@@ -170,7 +170,7 @@ unsafe fn draw_ui(hwnd: HWND, hdc: HDC) {
         bottom: 80,
     };
     let status_str = format!(
-        "Durum: Çalışıyor  •  PC: {pc_name}  •  UDP: {discovery_port}"
+        "TLS etkin  •  {pc_name}  •  UDP {discovery_port}"
     );
     let mut status_w: Vec<u16> = status_str.encode_utf16().collect();
     DrawTextW(hdc, &mut status_w, &mut status_rect, DT_LEFT | DT_SINGLELINE);
@@ -183,7 +183,7 @@ unsafe fn draw_ui(hwnd: HWND, hdc: HDC) {
         bottom: 124,
     };
     let mut hint_w: Vec<u16> =
-        "Telefon uygulamasındaki QR Tara düğmesiyle okut ya da aynı ağda Ağda bul ile bağlan."
+        "Telefonda QR Tara’ya dokun. Kod tek kullanımlıktır ve 2 dakika geçerlidir. Kodu paylaşma."
             .encode_utf16()
             .collect();
     DrawTextW(hdc, &mut hint_w, &mut hint_rect, DT_LEFT | DT_WORDBREAK);
@@ -199,7 +199,12 @@ unsafe fn draw_ui(hwnd: HWND, hdc: HDC) {
     FillRect(hdc, &qr_box, white_brush);
     let _ = DeleteObject(white_brush.into());
 
-    if let Ok(code) = QrCode::new(payload.as_bytes()) {
+    if payload.is_empty() {
+        SetTextColor(hdc, COLORREF(0x00101A20));
+        let mut rect = RECT { left: 106, top: 245, right: 354, bottom: 345 };
+        let mut text: Vec<u16> = "Yeni telefon bağlamak için Yeni QR düğmesine bas.".encode_utf16().collect();
+        DrawTextW(hdc, &mut text, &mut rect, DT_CENTER | DT_WORDBREAK);
+    } else if let Ok(code) = QrCode::new(payload.as_bytes()) {
         let modules = code.width() as i32;
         let colors = code.to_colors();
         let pad = 16;
@@ -257,9 +262,15 @@ unsafe extern "system" fn wnd_proc(
         WM_CREATE => {
             add_tray_icon(hwnd);
             create_button(hwnd, "Sonraki Ağ IP", ID_BTN_NEXT_IP, 24, 470, 130, 38);
-            create_button(hwnd, "Tarayıcı (/pair)", ID_BTN_BROWSER, 165, 470, 130, 38);
+            create_button(hwnd, "Yeni QR", ID_BTN_PAIR, 165, 470, 130, 38);
             create_button(hwnd, "Arka Plana Al", ID_BTN_TRAY, 306, 470, 130, 38);
-            create_button(hwnd, "Uygulamayı Kapat", ID_BTN_EXIT, 24, 518, 412, 38);
+            create_button(hwnd, "Eşleşmeleri sil", ID_BTN_REVOKE, 24, 518, 200, 38);
+            create_button(hwnd, "Uygulamayı kapat", ID_BTN_EXIT, 236, 518, 200, 38);
+            let _ = SetTimer(Some(hwnd), 1, 2000, None);
+            LRESULT(0)
+        }
+        WM_TIMER => {
+            let _ = InvalidateRect(Some(hwnd), None, false);
             LRESULT(0)
         }
         WM_PAINT => {
@@ -282,12 +293,18 @@ unsafe extern "system" fn wnd_proc(
                     }
                     let _ = InvalidateRect(Some(hwnd), None, true);
                 }
-                ID_BTN_BROWSER => {
-                    let (ip, _, _, port, _, _) = current_endpoint_and_payload();
-                    let url = format!("http://{ip}:{port}/pair");
-                    let _ = Command::new("cmd").args(["/c", "start", "", &url]).spawn();
+                ID_BTN_PAIR => {
+                    if super::security().renew().is_err() { show_error("Bridge", "QR oluşturulamadı"); }
+                    let _ = InvalidateRect(Some(hwnd), None, true);
+                }
+                ID_BTN_REVOKE => {
+                    if MessageBoxW(Some(hwnd), w!("Kayıtlı tüm telefonların erişimi kaldırılsın mı?"), w!("Phone PC Bridge"), MB_YESNO) == IDYES {
+                        if super::security().revoke().is_err() { show_error("Bridge", "Eşleşmeler silinemedi"); }
+                        let _ = InvalidateRect(Some(hwnd), None, true);
+                    }
                 }
                 ID_BTN_TRAY => {
+                    super::security().cancel();
                     let _ = ShowWindow(hwnd, SW_HIDE);
                 }
                 ID_BTN_EXIT | ID_TRAY_EXIT => {
@@ -330,6 +347,7 @@ unsafe extern "system" fn wnd_proc(
             LRESULT(0)
         }
         WM_CLOSE => {
+            super::security().cancel();
             // Pencereyi kapatmak yerine sistem tepsisine küçült.
             let _ = ShowWindow(hwnd, SW_HIDE);
             LRESULT(0)

@@ -47,11 +47,8 @@ import java.net.DatagramSocket;
 import java.net.HttpURLConnection;
 import java.net.Inet4Address;
 import java.net.InetAddress;
-import java.net.InetSocketAddress;
 import java.net.NetworkInterface;
-import java.net.Socket;
 import java.net.SocketTimeoutException;
-import java.net.URL;
 import java.net.URLEncoder;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -69,7 +66,6 @@ import java.util.Set;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -101,19 +97,12 @@ public class MainActivity extends Activity {
     private ImageView wallpaper;
     private static final int CAMERA_PERMISSION_REQUEST = 1003;
     private static final int QR_SCAN_REQUEST = 1004;
-    private static final String PREF_PC_HOST = "pc_host";
-    private static final String PREF_PC_PORT = "pc_port";
-    // Bearer token yalnızca kullanıcı tarafından girilir; APK'ya derlenmez.
-    // Yalnızca eşleşen host+port çifti için saklanır ve gönderilir.
-    private static final String PREFS_PAIR_TOKEN = "pair_token";
-    private static final String PREF_TOKEN_HOST = "token_host";
-    private static final String PREF_TOKEN_PORT = "token_port";
-    private static final String PREF_TOKEN_VALUE = "token_value";
+    private volatile SecurePc pairedPc;
+    private final AtomicBoolean pairingBusy = new AtomicBoolean();
     private static final int DEFAULT_SERVER_PORT = 8765;
     private static final int DISCOVERY_PORT = 8766;
     private static final String DISCOVERY_MESSAGE = "PHONE_PC_BRIDGE_DISCOVER";
     // Sabit IP yok; bağlantı yalnızca QR eşleşmesi veya yerel ağ keşfi ile kurulur.
-    private static final String[] SERVER_IPS = {};
     private TextView statusText;
     private TextView nowPlayingText;
     private TextView nowPlayingSourceText;
@@ -167,15 +156,11 @@ public class MainActivity extends Activity {
     private SeekBar inputVolume;
     private GridLayout obsScenesContainer;
     private View pairingGateOverlay;
-    private EditText gateEndpointInput;
-    private EditText gateTokenInput;
     private TextView gateStatusText;
     private ScrollView rootScroll;
     private TextView pageTitle;
     private GestureDetector pageSwipeDetector;
     private boolean pageSwipeBlocked;
-    private EditText pcEndpointInput;
-    private EditText pcTokenInput;
     private TextView pcEndpointText;
     private SeekBar backgroundBrightnessSeek;
     private SeekBar panelTransparencySeek;
@@ -218,7 +203,7 @@ public class MainActivity extends Activity {
         @Override public void run() {
             if (!resumed) return;
             long now = SystemClock.elapsedRealtime();
-            if (now >= nextStatus) {
+            if (pairedPc != null && now >= nextStatus) {
                 nextStatus = now + 3000;
                 pollOnce(statusPending, MainActivity.this::requestStatus);
             }
@@ -237,9 +222,6 @@ public class MainActivity extends Activity {
     private volatile String preferredServerIp;
     private volatile String pairedServerIp;
     private volatile int pairedServerPort = DEFAULT_SERVER_PORT;
-    private volatile String discoveredTetherIp;
-    private volatile long lastTetherScanAt = -100000;
-    private final AtomicBoolean tetherScanRunning = new AtomicBoolean(false);
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -271,8 +253,6 @@ public class MainActivity extends Activity {
         inputVolume = findViewById(R.id.inputVolume);
         obsScenesContainer = findViewById(R.id.obsScenesContainer);
         pairingGateOverlay = findViewById(R.id.pairingGateOverlay);
-        gateEndpointInput = findViewById(R.id.gateEndpointInput);
-        gateTokenInput = findViewById(R.id.gateTokenInput);
         gateStatusText = findViewById(R.id.gateStatusText);
         rootScroll = findViewById(R.id.rootScroll);
         pageTitle = findViewById(R.id.pageTitle);
@@ -282,9 +262,7 @@ public class MainActivity extends Activity {
         setupAppSection();
         setupDeckTileEditor();
         findViewById(R.id.deckNowPlaying).setOnClickListener(view -> showTab(PAGE_MEDIA));
-        pcEndpointInput = findViewById(R.id.pcEndpointInput);
         pcEndpointText = findViewById(R.id.pcEndpointText);
-        pcTokenInput = findViewById(R.id.pcTokenInput);
         backgroundBrightnessSeek = findViewById(R.id.backgroundBrightnessSeek);
         panelTransparencySeek = findViewById(R.id.panelTransparencySeek);
         deckEditToggleButton = findViewById(R.id.deckEditToggleButton);
@@ -295,7 +273,6 @@ public class MainActivity extends Activity {
         deckEditToggleButton.setOnClickListener(view -> setDeckEditMode(!deckEditMode));
         setupVisualSettings();
         loadPairedEndpoint();
-        handlePairIntent(getIntent());
         updatePairingGateVisibility();
 
         int initialPage = savedInstanceState == null
@@ -331,19 +308,18 @@ public class MainActivity extends Activity {
         keyboardInput = findViewById(R.id.keyboardInput);
         setupKeyboardPage();
         findViewById(R.id.obsRefresh).setOnClickListener(view -> refreshObsScenes());
-        findViewById(R.id.pcPairSaveButton).setOnClickListener(view -> saveManualEndpoint());
         findViewById(R.id.pcDiscoverButton).setOnClickListener(view -> discoverAndConnect());
         findViewById(R.id.pcQrScanButton).setOnClickListener(view -> startQrScan());
         findViewById(R.id.gateQrScanButton).setOnClickListener(view -> startQrScan());
-        findViewById(R.id.gateDiscoverButton).setOnClickListener(view -> discoverAndConnect());
-        findViewById(R.id.gatePairSaveButton).setOnClickListener(view -> saveGateEndpoint());
-        findViewById(R.id.pcTokenSaveButton).setOnClickListener(view -> saveTokenFromInput());
-        findViewById(R.id.pcTokenClearButton).setOnClickListener(view -> clearPairToken());
+        findViewById(R.id.pcForgetButton).setOnClickListener(view ->
+                new AlertDialog.Builder(this).setTitle("Bu PC unutulsun mu?")
+                    .setMessage("Tekrar bağlanmak için PC’de yeni bir QR oluşturman gerekecek. Kısayolların korunur.")
+                    .setNegativeButton("Vazgeç", null)
+                    .setPositiveButton("Unut", (dialog, which) -> forgetPc()).show());
 
         bindVolumeControl(outputVolume, outputVolumeText, "output");
         bindVolumeControl(inputVolume, inputVolumeText, "input");
 
-        refreshAddedAppNames();
     }
 
     static void applyInsets(View root) {
@@ -362,16 +338,8 @@ public class MainActivity extends Activity {
         int brightness = prefs.getInt(PREF_BACKGROUND_BRIGHTNESS, 92);
         int panelAlpha = prefs.getInt(PREF_PANEL_TRANSPARENCY, 100);
         wallpaper = findViewById(R.id.customWallpaper);
-        String modeKey = isLandscapeOrientation() ? "fit_landscape" : "fit_portrait";
-        android.widget.RadioGroup mode = findViewById(R.id.wallpaperMode);
-        boolean fit = prefs.getBoolean(modeKey, false);
-        mode.check(fit ? R.id.wallpaperFit : R.id.wallpaperFill);
-        wallpaper.setScaleType(fit ? ImageView.ScaleType.FIT_CENTER : ImageView.ScaleType.CENTER_CROP);
-        mode.setOnCheckedChangeListener((group, id) -> {
-            boolean useFit = id == R.id.wallpaperFit;
-            prefs.edit().putBoolean(modeKey, useFit).apply();
-            wallpaper.setScaleType(useFit ? ImageView.ScaleType.FIT_CENTER : ImageView.ScaleType.CENTER_CROP);
-        });
+        bindWallpaperMode(prefs, false, R.id.portraitMode, R.id.portraitFit, R.id.portraitFill);
+        bindWallpaperMode(prefs, true, R.id.landscapeMode, R.id.landscapeFit, R.id.landscapeFill);
         findViewById(R.id.backgroundImageChooseButton).setOnClickListener(view ->
                 new AlertDialog.Builder(this).setTitle("Görsel nerede kullanılsın?")
                         .setItems(new String[]{"İki yönde de", "Yalnız dikey", "Yalnız yatay"},
@@ -420,6 +388,23 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void bindWallpaperMode(SharedPreferences prefs, boolean landscape, int groupId, int fitId, int fillId) {
+        String key = landscape ? "fit_landscape" : "fit_portrait";
+        android.widget.RadioGroup group = findViewById(groupId);
+        boolean fit = prefs.getBoolean(key, !landscape);
+        group.check(fit ? fitId : fillId);
+        if (landscape == isLandscapeOrientation()) setWallpaperScale(fit);
+        group.setOnCheckedChangeListener((buttons, id) -> {
+            if (id != fitId && id != fillId) return;
+            prefs.edit().putBoolean(key, id == fitId).apply();
+            if (landscape == isLandscapeOrientation()) setWallpaperScale(id == fitId);
+        });
+    }
+
+    private void setWallpaperScale(boolean fit) {
+        wallpaper.setScaleType(fit ? ImageView.ScaleType.FIT_CENTER : ImageView.ScaleType.CENTER_CROP);
+    }
+
     private void showSavedWallpaper() {
         SharedPreferences prefs = getSharedPreferences(PREFS_VISUAL, MODE_PRIVATE);
         String key = isLandscapeOrientation() ? LANDSCAPE_URI : PORTRAIT_URI;
@@ -435,7 +420,7 @@ public class MainActivity extends Activity {
         ((TextView) findViewById(R.id.backgroundImageStatus)).setText(visible
                 ? orientation + " görünüm · Doldur kenarları kırpar, Sığdır tüm görseli gösterir."
                 : orientation + " görünüm · Görsel seçilmedi");
-        findViewById(R.id.wallpaperMode).setVisibility(visible ? View.VISIBLE : View.GONE);
+
         findViewById(R.id.backgroundImageResetButton).setVisibility(visible ? View.VISIBLE : View.GONE);
         backgroundBrightnessSeek.setEnabled(visible);
     }
@@ -693,11 +678,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    private final DeckIcons deckIcons = new DeckIcons((server, path) -> {
-        HttpURLConnection connection = (HttpURLConnection) new URL(endpointUrl(server, path)).openConnection();
-        addAuthorization(connection, server, endpointPortFor(server));
-        return connection;
-    });
+    private final DeckIcons deckIcons = new DeckIcons(this::openBridge);
 
     private void openAddMenu() {
         String[] options = {
@@ -1148,6 +1129,7 @@ public class MainActivity extends Activity {
     }
 
     private void applyPanelAlpha(View view, int alphaPercent, View root, View landscape) {
+        if (view == pairingGateOverlay) return;
         if (view != root && view != landscape && view.getBackground() != null && view instanceof ViewGroup) {
             setDrawableAlpha(view.getBackground(), alphaPercent);
         }
@@ -1419,7 +1401,7 @@ public class MainActivity extends Activity {
     }
 
     @Override public boolean dispatchTouchEvent(MotionEvent event) {
-        if (pageSwipeDetector != null) {
+        if (pageSwipeDetector != null && pairedPc != null) {
             pageSwipeDetector.onTouchEvent(event);
             if (event.getActionMasked() == MotionEvent.ACTION_UP
                     || event.getActionMasked() == MotionEvent.ACTION_CANCEL) pageSwipeBlocked = false;
@@ -1434,254 +1416,52 @@ public class MainActivity extends Activity {
     }
 
     private void loadPairedEndpoint() {
-        SharedPreferences preferences = getSharedPreferences(PREFS_CONNECTION, MODE_PRIVATE);
-        String host = preferences.getString(PREF_PC_HOST, null);
-        int port = preferences.getInt(PREF_PC_PORT, DEFAULT_SERVER_PORT);
-        if (host != null && !host.trim().isEmpty() && port >= 1 && port <= 65535) {
-            pairedServerIp = host.trim();
-            pairedServerPort = port;
-            preferredServerIp = pairedServerIp;
-        }
-        updatePairedEndpointText();
+        getSharedPreferences("pair_token", MODE_PRIVATE).edit().clear().apply();
         updatePairingGateVisibility();
-    }
-
-    private void updatePairingGateVisibility() {
-        if (pairingGateOverlay == null) {
-            return;
-        }
-        runOnUiThread(() -> pairingGateOverlay.setVisibility(
-                pairedServerIp == null ? View.VISIBLE : View.GONE));
-    }
-
-    private void saveGateEndpoint() {
-        String raw = gateEndpointInput == null ? "" : gateEndpointInput.getText().toString();
-        String[] endpoint = parseEndpoint(raw);
-        if (endpoint == null) {
-            setActionStatus(getString(R.string.pairing_invalid));
-            return;
-        }
-        String enteredToken = gateTokenInput == null ? "" : gateTokenInput.getText().toString().trim();
-        int port = Integer.parseInt(endpoint[1]);
-        savePairedEndpoint(endpoint[0], port);
-        if (!enteredToken.isEmpty()) {
-            savePairToken(enteredToken);
-        }
-        setActionStatus(getString(R.string.pairing_saved));
-        checkStatus();
-    }
-
-    private void savePairedEndpoint(String host, int port) {
-        boolean endpointChanged = !host.equals(pairedServerIp) || port != pairedServerPort;
-        pairedServerIp = host;
-        pairedServerPort = port;
-        preferredServerIp = host;
-        if (endpointChanged) {
-            // Uç nokta değişti: eski token yeni host'a asla gönderilmesin.
-            wipeStoredPairToken();
-            if (pcTokenInput != null) {
-                pcTokenInput.setText("");
-            }
-        }
-        getSharedPreferences(PREFS_CONNECTION, MODE_PRIVATE)
-                .edit()
-                .putString(PREF_PC_HOST, host)
-                .putInt(PREF_PC_PORT, port)
-                .apply();
-        updatePairedEndpointText();
-        updatePairingGateVisibility();
-    }
-
-    private void wipeStoredPairToken() {
-        getSharedPreferences(PREFS_PAIR_TOKEN, MODE_PRIVATE).edit().clear().apply();
-    }
-
-    private void savePairToken(String token) {
-        if (pairedServerIp == null || token == null || token.isEmpty()) {
-            return;
-        }
-        getSharedPreferences(PREFS_PAIR_TOKEN, MODE_PRIVATE)
-                .edit()
-                .putString(PREF_TOKEN_HOST, pairedServerIp)
-                .putInt(PREF_TOKEN_PORT, pairedServerPort)
-                .putString(PREF_TOKEN_VALUE, token)
-                .apply();
-        if (pcTokenInput != null) {
-            pcTokenInput.setText("");
-        }
-    }
-
-    private void saveTokenFromInput() {
-        String entered = pcTokenInput == null ? "" : pcTokenInput.getText().toString().trim();
-        if (entered.isEmpty()) {
-            setActionStatus(getString(R.string.pairing_token_empty));
-            return;
-        }
-        if (pairedServerIp == null) {
-            setActionStatus(getString(R.string.pairing_invalid));
-            return;
-        }
-        savePairToken(entered);
-        setActionStatus(getString(R.string.pairing_token_saved));
-    }
-
-    private void clearPairToken() {
-        wipeStoredPairToken();
-        if (pcTokenInput != null) {
-            pcTokenInput.setText("");
-        }
-        setActionStatus(getString(R.string.pairing_token_cleared));
-    }
-
-    private void updatePairedEndpointText() {
-        if (pcEndpointText == null) {
-            return;
-        }
-        runOnUiThread(() -> {
-            if (pairedServerIp == null) {
-                pcEndpointText.setText(R.string.pairing_current_none);
-                if (pcEndpointInput != null && pcEndpointInput.getText().length() == 0) {
-                    pcEndpointInput.setHint(R.string.pairing_endpoint_hint);
-                }
-            } else {
-                pcEndpointText.setText(getString(R.string.pairing_current,
-                        pairedServerIp, pairedServerPort));
-                if (pcEndpointInput != null) {
-                    pcEndpointInput.setText(pairedServerIp + ":" + pairedServerPort);
-                }
-            }
+        executor.execute(() -> {
+            try {
+                SecurePc pc = PairStore.load(getSharedPreferences(PREFS_CONNECTION, MODE_PRIVATE));
+                if (pc != null) runOnUiThread(() -> activate(pc));
+            } catch (Exception ignored) { setActionStatus("PC’de yeni bir QR oluşturup tekrar eşleştir."); }
         });
     }
 
-    private int endpointPortFor(String ip) {
-        if (ip != null && ip.equals(pairedServerIp)) {
-            return pairedServerPort;
-        }
-        return DEFAULT_SERVER_PORT;
+    private void activate(SecurePc pc) {
+        if (isDestroyed()) return;
+        pairedPc = pc;
+        pairedServerIp = preferredServerIp = pc.host;
+        pairedServerPort = pc.port;
+        lastRunningApps = null;
+        nextStatus = nextRunning = 0;
+        pcEndpointText.setText(getString(R.string.pairing_current, pc.host, pc.port));
+        updatePairingGateVisibility();
+        refreshAddedAppNames();
     }
+
+    private void forgetPc() {
+        if (pairingBusy.get()) { setActionStatus("Bağlantı işleminin bitmesini bekle"); return; }
+        pairedPc = null;
+        pairedServerIp = preferredServerIp = null;
+        getSharedPreferences(PREFS_CONNECTION, MODE_PRIVATE).edit().clear().apply();
+        pcEndpointText.setText(R.string.pairing_current_none);
+        updatePairingGateVisibility();
+        setDisconnected();
+    }
+
+    private void updatePairingGateVisibility() {
+        pairingGateOverlay.setVisibility(pairedPc == null ? View.VISIBLE : View.GONE);
+    }
+
+    private HttpURLConnection openBridge(String host, String path) throws Exception {
+        SecurePc pc = pairedPc;
+        if (pc == null || !pc.host.equals(host)) throw new java.io.IOException("PC eşleşmedi");
+        return pc.open(path);
+    }
+
+    private int endpointPortFor(String ip) { return pairedServerPort; }
 
     private String endpointUrl(String ip, String path) {
-        return "http://" + ip + ":" + endpointPortFor(ip) + path;
-    }
-
-    // Token yalnızca tam eşleşen host+port için döndürülür; yedek adreslere,
-    // UDP keşfine ve Ajan Konsolu'na asla verilmez.
-    private String launcherTokenFor(String host, int port) {
-        if (host == null || pairedServerIp == null
-                || !host.equals(pairedServerIp) || port != pairedServerPort) {
-            return null;
-        }
-        SharedPreferences preferences = getSharedPreferences(PREFS_PAIR_TOKEN, MODE_PRIVATE);
-        String storedHost = preferences.getString(PREF_TOKEN_HOST, null);
-        int storedPort = preferences.getInt(PREF_TOKEN_PORT, -1);
-        if (!host.equals(storedHost) || port != storedPort) {
-            return null;
-        }
-        String token = preferences.getString(PREF_TOKEN_VALUE, null);
-        return (token == null || token.isEmpty()) ? null : token;
-    }
-
-    private void addAuthorization(HttpURLConnection connection, String host, int port) {
-        String token = launcherTokenFor(host, port);
-        if (token != null) {
-            connection.setRequestProperty("Authorization", "Bearer " + token);
-        }
-    }
-
-    private String[] parseEndpoint(String raw) {
-        if (raw == null) {
-            return null;
-        }
-        String text = raw.trim();
-        if (text.isEmpty()) {
-            return null;
-        }
-        try {
-            if (text.startsWith("phonepcbridge://") || text.startsWith("phonepclauncher://")) {
-                Uri uri = Uri.parse(text);
-                String host = uri.getQueryParameter("host");
-                String portValue = uri.getQueryParameter("port");
-                int port = portValue == null ? DEFAULT_SERVER_PORT : Integer.parseInt(portValue);
-                return validEndpoint(host, port);
-            }
-            if (text.contains("://")) {
-                Uri uri = Uri.parse(text);
-                String host = uri.getHost();
-                int port = uri.getPort() > 0 ? uri.getPort() : DEFAULT_SERVER_PORT;
-                return validEndpoint(host, port);
-            }
-            int slash = text.indexOf('/');
-            if (slash >= 0) {
-                text = text.substring(0, slash);
-            }
-            int query = text.indexOf('?');
-            if (query >= 0) {
-                text = text.substring(0, query);
-            }
-            String host = text;
-            int port = DEFAULT_SERVER_PORT;
-            int colon = text.lastIndexOf(':');
-            if (colon > 0 && text.indexOf(':') == colon) {
-                host = text.substring(0, colon);
-                port = Integer.parseInt(text.substring(colon + 1));
-            }
-            return validEndpoint(host, port);
-        } catch (Exception ignored) {
-            return null;
-        }
-    }
-
-    private String[] validEndpoint(String host, int port) {
-        if (host == null) {
-            return null;
-        }
-        host = host.trim();
-        if (host.isEmpty() || port < 1 || port > 65535
-                || host.contains(" ") || host.contains("/") || host.contains("?")) {
-            return null;
-        }
-        return new String[]{host, String.valueOf(port)};
-    }
-
-    private void handlePairIntent(Intent intent) {
-        if (intent == null || intent.getData() == null) {
-            return;
-        }
-        Uri uri = intent.getData();
-        String scheme = uri.getScheme();
-        if ((!"phonepcbridge".equals(scheme) && !"phonepclauncher".equals(scheme))
-                || !"pair".equals(uri.getHost())) {
-            return;
-        }
-        String[] endpoint = parseEndpoint(uri.toString());
-        if (endpoint != null) {
-            savePairedEndpoint(endpoint[0], Integer.parseInt(endpoint[1]));
-            setActionStatus(getString(R.string.pairing_saved));
-            checkStatus();
-        }
-    }
-
-    @Override
-    protected void onNewIntent(Intent intent) {
-        super.onNewIntent(intent);
-        setIntent(intent);
-        handlePairIntent(intent);
-    }
-
-    private void saveManualEndpoint() {
-        String[] endpoint = parseEndpoint(pcEndpointInput.getText().toString());
-        if (endpoint == null) {
-            setActionStatus(getString(R.string.pairing_invalid));
-            return;
-        }
-        String enteredToken = pcTokenInput == null ? "" : pcTokenInput.getText().toString().trim();
-        int port = Integer.parseInt(endpoint[1]);
-        savePairedEndpoint(endpoint[0], port);
-        if (!enteredToken.isEmpty()) {
-            savePairToken(enteredToken);
-        }
-        setActionStatus(getString(R.string.pairing_saved));
-        checkStatus();
+        return "https://" + ip + ":" + pairedServerPort + path;
     }
 
     private static final class DiscoveredPc {
@@ -1733,76 +1513,66 @@ public class MainActivity extends Activity {
     }
 
     private void applyScannedQr(String raw) {
-        String[] endpoint = parseEndpoint(raw);
-        if (endpoint == null) {
-            setActionStatus(getString(R.string.pairing_invalid));
-            return;
-        }
-        savePairedEndpoint(endpoint[0], Integer.parseInt(endpoint[1]));
-        setActionStatus(getString(R.string.pairing_saved));
-        checkStatus();
-    }
-
-    private void discoverAndConnect() {
-        setActionStatus(getString(R.string.connection_checking));
+        if (!pairingBusy.compareAndSet(false, true)) return;
+        setActionStatus("PC kimliği doğrulanıyor…");
         executor.execute(() -> {
-            List<DiscoveredPc> foundList = discoverAllPcsByUdp();
-            if (foundList.isEmpty()) {
-                String fallback = scanUsbTetherServer();
+            try {
+                SecurePc qr = SecurePc.fromQr(raw);
+                HttpURLConnection c = qr.open("/pair/enroll");
+                c.setRequestMethod("POST");
+                c.setDoOutput(true);
+                c.setFixedLengthStreamingMode(0);
+                c.getOutputStream().close();
+                if (c.getResponseCode() != 200) {
+                    c.disconnect();
+                    throw new java.io.IOException();
+                }
+                String token = new JSONObject(readBody(c.getInputStream())).getString("token");
+                SecurePc pc = new SecurePc(qr.host, qr.port, qr.pin, token);
+                PairStore.save(getSharedPreferences(PREFS_CONNECTION, MODE_PRIVATE), pc);
                 runOnUiThread(() -> {
-                    if (fallback == null) {
-                        setActionStatus(getString(R.string.pairing_not_found));
-                    } else {
-                        checkStatus();
-                    }
-                });
-                return;
-            }
-            if (foundList.size() == 1) {
-                DiscoveredPc pc = foundList.get(0);
-                savePairedEndpoint(pc.host, pc.port);
-                discoveredTetherIp = pc.host;
-                runOnUiThread(() -> {
+                    activate(pc);
+                    setConnection(pc.host);
                     setActionStatus(getString(R.string.pairing_saved));
-                    checkStatus();
                 });
-                return;
-            }
-            runOnUiThread(() -> showDiscoveredPcPicker(foundList));
+            } catch (Exception ignored) {
+                setActionStatus("Eşleşmedi. İki cihazı aynı ağa bağla, PC’de Yeni QR’a basıp tekrar tara.");
+            } finally { pairingBusy.set(false); }
         });
     }
 
-    private void showDiscoveredPcPicker(List<DiscoveredPc> pcs) {
-        String[] labels = new String[pcs.size()];
-        for (int i = 0; i < pcs.size(); i++) {
-            labels[i] = pcs.get(i).displayLabel();
-        }
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.pairing_pick_pc)
-                .setItems(labels, (dialog, which) -> {
-                    DiscoveredPc pc = pcs.get(which);
-                    savePairedEndpoint(pc.host, pc.port);
-                    discoveredTetherIp = pc.host;
-                    setActionStatus(getString(R.string.pairing_saved));
-                    checkStatus();
-                })
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
+    // UDP supplies only candidates. Never change a saved PC until TLS and the device token both match.
+    private void discoverAndConnect() {
+        SecurePc saved = pairedPc;
+        if (saved == null || !pairingBusy.compareAndSet(false, true)) return;
+        setActionStatus("Kayıtlı PC aranıyor…");
+        executor.execute(() -> {
+            try {
+                for (DiscoveredPc candidate : discoverAllPcsByUdp()) {
+                    if (pairedPc != saved || isDestroyed()) return;
+                    try {
+                        SecurePc pc = new SecurePc(candidate.host, candidate.port, saved.pin, saved.credential);
+                        HttpURLConnection check = pc.open("/health");
+                        check.setConnectTimeout(900);
+                        check.setReadTimeout(1200);
+                        if (check.getResponseCode() != 200) { check.disconnect(); continue; }
+                        readBody(check.getInputStream());
+                        if (pairedPc != saved) return;
+                        PairStore.save(getSharedPreferences(PREFS_CONNECTION, MODE_PRIVATE), pc);
+                        runOnUiThread(() -> {
+                            if (pairedPc != saved) return;
+                            activate(pc);
+                            setConnection(pc.host);
+                            setActionStatus(getString(R.string.pairing_saved));
+                        });
+                        return;
+                    } catch (Exception ignored) { }
+                }
+                setActionStatus(getString(R.string.pairing_not_found));
+            } finally { pairingBusy.set(false); }
+        });
     }
 
-    private String discoverPcByUdp() {
-        List<DiscoveredPc> found = discoverAllPcsByUdp();
-        if (found.isEmpty()) {
-            return null;
-        }
-        DiscoveredPc first = found.get(0);
-        savePairedEndpoint(first.host, first.port);
-        discoveredTetherIp = first.host;
-        return first.host;
-    }
-
-    // PC, UDP broadcast'a yanıt verir. Aynı ağdaki tüm açık köprü uygulamalarını
-    // toplar; tek varsa bağlanır, birden fazla varsa kullanıcıya seçtirir.
     private List<DiscoveredPc> discoverAllPcsByUdp() {
         List<DiscoveredPc> results = new ArrayList<>();
         Set<String> seenEndpoints = new HashSet<>();
@@ -1832,7 +1602,7 @@ public class MainActivity extends Activity {
             Set<String> own = ownIpv4Addresses();
             long deadline = SystemClock.elapsedRealtime() + 2000;
             byte[] buffer = new byte[1024];
-            while (SystemClock.elapsedRealtime() < deadline) {
+            while (SystemClock.elapsedRealtime() < deadline && results.size() < 8) {
                 DatagramPacket response = new DatagramPacket(buffer, buffer.length);
                 try {
                     socket.receive(response);
@@ -1847,7 +1617,7 @@ public class MainActivity extends Activity {
                         StandardCharsets.UTF_8);
                 try {
                     JSONObject json = new JSONObject(body);
-                    if (!"phone-pc-bridge".equals(json.optString("app"))) {
+                    if (!"phone-pc-bridge".equals(json.optString("app")) || !json.optBoolean("secure")) {
                         continue;
                     }
                     int port = json.optInt("port", DEFAULT_SERVER_PORT);
@@ -1872,7 +1642,7 @@ public class MainActivity extends Activity {
     }
 
     private void setConnection(String serverIp) {
-        preferredServerIp = serverIp;
+        if (!serverIp.equals(pairedServerIp)) return;
         int labelResource;
         if ("127.0.0.1".equals(serverIp)) {
             labelResource = R.string.connection_usb;
@@ -1882,6 +1652,7 @@ public class MainActivity extends Activity {
             labelResource = R.string.connection_pc_lan;
         }
         runOnUiThread(() -> {
+            if (!serverIp.equals(pairedServerIp)) return;
             deckIcons.connected(serverIp, endpointPortFor(serverIp));
             if (lastConnectionLabel == labelResource) return;
             lastConnectionLabel = labelResource;
@@ -2019,10 +1790,6 @@ public class MainActivity extends Activity {
         });
     }
 
-    private void checkStatus() {
-        setActionStatus(getString(R.string.connection_checking));
-        executor.execute(() -> request("/health", false, ""));
-    }
 
     private void pollOnce(AtomicBoolean pending, Runnable task) {
         if (!resumed || !pending.compareAndSet(false, true)) return;
@@ -2038,7 +1805,7 @@ public class MainActivity extends Activity {
     }
 
     private void pollVisiblePage(long now) {
-        if (preferredServerIp == null && pairedServerIp == null) return;
+        if (pairedPc == null) return;
         if (runningListVisible() && now >= nextRunning) refreshDeckRunningApps();
         if (currentPage != PAGE_MEDIA) return;
         if (now >= nextVolume) {
@@ -2052,6 +1819,7 @@ public class MainActivity extends Activity {
     }
 
     private void requestStatus() {
+        if (pairedPc == null) return;
         try {
             JSONObject json = readJson("/status");
             boolean hasMedia = json.optBoolean("mediaAvailable", false);
@@ -2121,31 +1889,8 @@ public class MainActivity extends Activity {
     }
 
     private String[] orderedServerIps() {
-        List<String> ips = new ArrayList<>();
-        // Son başarılı bağlantı önce denenir; ölü bir eşleşen IP her isteğe
-        // tam bağlantı zaman aşımı (2,5 sn) gecikmesi eklemesin.
-        String preferred = preferredServerIp;
-        if (preferred != null) {
-            ips.add(preferred);
-        }
-        String paired = pairedServerIp;
-        if (paired != null && !ips.contains(paired)) {
-            ips.add(paired);
-        }
-        for (String ip : SERVER_IPS) {
-            if (!ips.contains(ip)) {
-                ips.add(ip);
-            }
-        }
-        String tether = discoveredTetherIp;
-        if (tether != null && !ips.contains(tether)) {
-            ips.add(Math.min(1, ips.size()), tether);
-        }
-        return ips.toArray(new String[0]);
-    }
-
-    private String[] wakeServerIps() {
-        return orderedServerIps();
+        SecurePc pc = pairedPc;
+        return pc == null ? new String[0] : new String[]{pc.host};
     }
 
     private Set<String> ownIpv4Addresses() {
@@ -2172,141 +1917,8 @@ public class MainActivity extends Activity {
         return lastDot > 0 ? ip.substring(0, lastDot + 1) : null;
     }
 
-    private List<String> usbTetherSubnets() {
-        List<String> tetherBases = new ArrayList<>();
-        List<String> otherBases = new ArrayList<>();
-        try {
-            Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
-            while (interfaces.hasMoreElements()) {
-                NetworkInterface networkInterface = interfaces.nextElement();
-                String name = networkInterface.getName().toLowerCase();
-                boolean tetherName = name.contains("rndis") || name.contains("ncm") || name.contains("usb");
-                Enumeration<InetAddress> inetAddresses = networkInterface.getInetAddresses();
-                while (inetAddresses.hasMoreElements()) {
-                    InetAddress address = inetAddresses.nextElement();
-                    if (!(address instanceof Inet4Address) || address.isLoopbackAddress()) {
-                        continue;
-                    }
-                    String base = ipv4Base(address.getHostAddress());
-                    if (base == null) {
-                        continue;
-                    }
-                    if (tetherName) {
-                        if (!tetherBases.contains(base)) {
-                            tetherBases.add(base);
-                        }
-                    } else if (!otherBases.contains(base)) {
-                        otherBases.add(base);
-                    }
-                }
-            }
-        } catch (Exception ignored) {
-        }
-        List<String> bases = new ArrayList<>(tetherBases);
-        for (String base : otherBases) {
-            if (!bases.contains(base)) {
-                bases.add(base);
-            }
-        }
-        for (String base : new String[]{"192.168.42.", "192.168.43."}) {
-            if (!bases.contains(base)) {
-                bases.add(base);
-            }
-        }
-        return bases;
-    }
-
-    private boolean probeLauncher(String ip) {
-        try (Socket socket = new Socket()) {
-            socket.connect(new InetSocketAddress(ip, endpointPortFor(ip)), 250);
-            socket.setSoTimeout(400);
-            OutputStream output = socket.getOutputStream();
-            // Keşif yoklamasıdır: hiçbir koşulda token gönderilmez.
-            output.write("GET /health HTTP/1.0\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
-            output.flush();
-            byte[] buffer = new byte[128];
-            int read = socket.getInputStream().read(buffer);
-            if (read <= 0) {
-                return false;
-            }
-            String response = new String(buffer, 0, read, StandardCharsets.US_ASCII);
-            return response.contains("200") && response.contains("ok");
-        } catch (Exception ignored) {
-            return false;
-        }
-    }
-
-    private String scanSubnetForLauncher(String base) {
-        Set<String> own = ownIpv4Addresses();
-        ExecutorService pool = Executors.newFixedThreadPool(32);
-        List<java.util.concurrent.Future<String>> futures = new ArrayList<>();
-        for (int host = 2; host <= 254; host++) {
-            final String ip = base + host;
-            if (own.contains(ip)) {
-                continue;
-            }
-            futures.add(pool.submit(() -> probeLauncher(ip) ? ip : null));
-        }
-        long deadline = SystemClock.elapsedRealtime() + 3000;
-        String found = null;
-        for (java.util.concurrent.Future<String> future : futures) {
-            long remaining = deadline - SystemClock.elapsedRealtime();
-            if (remaining <= 0) {
-                break;
-            }
-            try {
-                String result = future.get(remaining, TimeUnit.MILLISECONDS);
-                if (result != null) {
-                    found = result;
-                    break;
-                }
-            } catch (Exception ignored) {
-                break;
-            }
-        }
-        pool.shutdownNow();
-        return found;
-    }
-
-    // Önce UDP keşfi dener; yanıt yoksa USB bağlama/Wi-Fi alt ağlarını
-    // /health ile tarar. Son kullanıcı için geliştirici ayarı (ADB) gerekmez.
-    private String scanUsbTetherServer() {
-        if (SystemClock.elapsedRealtime() - lastTetherScanAt < 8000) {
-            return discoveredTetherIp;
-        }
-        if (!tetherScanRunning.compareAndSet(false, true)) {
-            return discoveredTetherIp;
-        }
-        lastTetherScanAt = SystemClock.elapsedRealtime();
-        try {
-            String foundByUdp = discoverPcByUdp();
-            if (foundByUdp != null) {
-                return foundByUdp;
-            }
-            for (String base : usbTetherSubnets()) {
-                String found = scanSubnetForLauncher(base);
-                if (found != null) {
-                    discoveredTetherIp = found;
-                    savePairedEndpoint(found, endpointPortFor(found));
-                    return found;
-                }
-            }
-            return discoveredTetherIp;
-        } finally {
-            tetherScanRunning.set(false);
-        }
-    }
-
     private String sendMouseJson(String path, JSONObject payload) throws Exception {
-        try {
-            return sendMouseJsonTo(path, payload, orderedServerIps());
-        } catch (Exception error) {
-            String tetherIp = scanUsbTetherServer();
-            if (tetherIp != null) {
-                return sendMouseJsonTo(path, payload, new String[]{tetherIp});
-            }
-            throw error;
-        }
+        return sendMouseJsonTo(path, payload, orderedServerIps());
     }
 
     private String sendMouseJsonTo(String path, JSONObject payload, String[] ips) throws Exception {
@@ -2314,9 +1926,7 @@ public class MainActivity extends Activity {
         for (String serverIp : ips) {
             HttpURLConnection connection = null;
             try {
-                URL url = new URL(endpointUrl(serverIp, path));
-                connection = (HttpURLConnection) url.openConnection();
-                addAuthorization(connection, serverIp, endpointPortFor(serverIp));
+                connection = openBridge(serverIp, path);
                 connection.setConnectTimeout(1000);
                 connection.setReadTimeout(1000);
                 connection.setRequestMethod("POST");
@@ -2333,7 +1943,6 @@ public class MainActivity extends Activity {
                 if (code < 200 || code >= 300) {
                     throw new java.io.IOException(body);
                 }
-                preferredServerIp = serverIp;
                 // disconnect() çağrılmıyor: bağlantı havuza döner, sonraki
                 // fare kareleri aynı TCP bağlantısını kullanır.
                 return body;
@@ -2647,15 +2256,7 @@ public class MainActivity extends Activity {
     }
 
     private JSONObject readJson(String path) throws Exception {
-        try {
-            return readJsonFrom(path, orderedServerIps());
-        } catch (Exception error) {
-            String tetherIp = scanUsbTetherServer();
-            if (tetherIp != null) {
-                return readJsonFrom(path, new String[]{tetherIp});
-            }
-            throw error;
-        }
+        return readJsonFrom(path, orderedServerIps());
     }
 
     private JSONObject readJsonFrom(String path, String[] ips) throws Exception {
@@ -2663,13 +2264,22 @@ public class MainActivity extends Activity {
         for (String serverIp : ips) {
             HttpURLConnection connection = null;
             try {
-                URL url = new URL(endpointUrl(serverIp, path));
-                connection = (HttpURLConnection) url.openConnection();
-                addAuthorization(connection, serverIp, endpointPortFor(serverIp));
+                connection = openBridge(serverIp, path);
                 connection.setConnectTimeout(2500);
                 connection.setReadTimeout(3500);
                 connection.setRequestMethod("GET");
+                SecurePc target = pairedPc;
                 int code = connection.getResponseCode();
+                if (code == 401 && path.equals("/status")) {
+                    connection.disconnect();
+                    runOnUiThread(() -> {
+                        if (pairedPc == target && serverIp.equals(pairedServerIp)) {
+                            forgetPc();
+                            setActionStatus("PC bu eşleşmeyi kaldırdı. Yeni QR kodunu tara.");
+                        }
+                    });
+                    throw new java.io.IOException("Eşleşme kaldırıldı");
+                }
                 java.io.InputStream stream = code >= 200 && code < 300
                         ? connection.getInputStream() : connection.getErrorStream();
                 String body = readBody(stream);
@@ -2688,15 +2298,7 @@ public class MainActivity extends Activity {
     }
 
     private String sendJson(String path, String method, JSONObject payload) throws Exception {
-        try {
-            return sendJsonTo(path, method, payload, orderedServerIps());
-        } catch (Exception error) {
-            String tetherIp = scanUsbTetherServer();
-            if (tetherIp != null) {
-                return sendJsonTo(path, method, payload, new String[]{tetherIp});
-            }
-            throw error;
-        }
+        return sendJsonTo(path, method, payload, orderedServerIps());
     }
 
     private String sendJsonTo(String path, String method, JSONObject payload, String[] ips) throws Exception {
@@ -2704,9 +2306,7 @@ public class MainActivity extends Activity {
         for (String serverIp : ips) {
             HttpURLConnection connection = null;
             try {
-                URL url = new URL(endpointUrl(serverIp, path));
-                connection = (HttpURLConnection) url.openConnection();
-                addAuthorization(connection, serverIp, endpointPortFor(serverIp));
+                connection = openBridge(serverIp, path);
                 connection.setConnectTimeout(2500);
                 connection.setReadTimeout(3500);
                 connection.setRequestMethod(method);
@@ -2767,7 +2367,7 @@ public class MainActivity extends Activity {
     }
 
     private void refreshDeckRunningApps() {
-        if (!resumed || !runningListVisible()) return;
+        if (!resumed || !runningListVisible() || pairedPc == null) return;
         nextRunning = SystemClock.elapsedRealtime() + 5000;
         pollOnce(runningPending, () -> {
             try {
@@ -2977,14 +2577,7 @@ public class MainActivity extends Activity {
     }
 
     private void request(String path, boolean isLaunch, String label) {
-        String[] ips = "/launch/wake".equals(path) ? wakeServerIps() : orderedServerIps();
-        if (requestFrom(path, isLaunch, label, ips)) {
-            return;
-        }
-        String tetherIp = scanUsbTetherServer();
-        if (tetherIp != null && requestFrom(path, isLaunch, label, new String[]{tetherIp})) {
-            return;
-        }
+        if (requestFrom(path, isLaunch, label, orderedServerIps())) return;
         setDisconnected();
         setActionStatus(isLaunch
                 ? getString(R.string.action_failed, label)
@@ -2995,9 +2588,7 @@ public class MainActivity extends Activity {
         for (String serverIp : ips) {
             HttpURLConnection connection = null;
             try {
-                URL url = new URL(endpointUrl(serverIp, path));
-                connection = (HttpURLConnection) url.openConnection();
-                addAuthorization(connection, serverIp, endpointPortFor(serverIp));
+                connection = openBridge(serverIp, path);
                 connection.setConnectTimeout(2500);
                 connection.setReadTimeout(2500);
                 connection.setRequestMethod(isLaunch ? "POST" : "GET");

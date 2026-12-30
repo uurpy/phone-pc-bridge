@@ -4,17 +4,25 @@ Windows PC ile Android telefon arasında doğrudan yerel ağ köprüsü kuran uz
 
 ## Özellikler
 
-- **QR Eşleşmesi:** PC uygulamasındaki pencere ve `/pair` sayfası yerel ağ arayüzleri için çevrimdışı QR kodları üretir. Android uygulamasındaki **QR Tara** düğmesi veya telefon kamerası (`phonepcbridge://pair?...`) ile tek taramada eşleşir.
-- **Ağda Açık Uygulama Keşfi:** Android uygulamasındaki **Ağda bul** düğmesi UDP `8766` üzerinden aynı ağdaki açık PC Bridge sunucularını bulur; birden fazla PC açıksa seçim listesi sunar.
+- **QR ile eşleştirme** için Android uygulamasındaki **QR Tara** düğmesini kullanın. Tek kullanımlık kod 2 dakika geçerlidir. Kodu veya ekran görüntüsünü paylaşmayın.
+- **Ağda bul** daha önce eşleştirdiğiniz PC’nin adresi değiştiğinde onu yeniden bulur. Telefon, bulunan PC’nin sertifikasını ve kayıtlı erişim iznini doğrular.
 - **Uygulamalar** bölümü ilk kurulumda boş gelir. **+ Uygulama veya link ekle** düğmesiyle Steam oyunları, Masaüstü ve Başlat Menüsü kısayolları aranarak eklenebilir. Ayrıca özel link / protokol kısayolları (`https://music.youtube.com`, `https://open.spotify.com`, `steam://`, `spotify:` vb.) doğrudan telefondan tanımlanabilir; web kısayolları Windows varsayılan tarayıcısında açılır. Sıralamak için bir kısayola basılı tutup başka bir kısayolun üzerine sürükleyin. Aynı yerde bırakırsanız sıra seçebilir veya kısayolu kaldırabilirsiniz. Sıra telefon ve tablet düzenlerinde korunur.
 - **Uzak Kontrol:** Kendi eklediğiniz Deck kısayolları, medya kontrolü, ses mikseri, fare & klavye, PC sistem durumu (CPU/RAM/mikrofon), açık pencereler ve OBS WebSocket sahne geçişi.
 
 ## Kurulum
 
-Hazır dosyaları [Releases](../../releases/latest) sayfasından indirin:
+**v1.3.1 veya daha eski bir sürümden geçiyorsanız** eski PC uygulamasını sistem tepsisinden tamamen kapatın. [Son sürümden](https://github.com/uurpy/phone-pc-bridge/releases/latest) iki dosyayı da indirin ve yeniden eşleştirin. Eski sürüm arka planda çalışırsa eski bağlantı açık kalır.
 
-1. **PC (Windows 10/11):** `phone-pc-bridge.exe` dosyasını çalıştırın. Windows Güvenlik Duvarı izin isterse yerel ağ (TCP `8765`, UDP `8766`) erişimine izin verin.
-2. **Telefon (Android 8.0+):** `phone-pc-bridge.apk` dosyasını kurun, PC penceresindeki QR kodu taratın veya **Ağda bul** düğmesini kullanın.
+1. Windows 10/11 bilgisayarda **phone-pc-bridge.exe** dosyasını çalıştırın. Güvenlik duvarı sorarsa yalnızca güvenilir özel ağda izin verin. Varsayılan bağlantı TCP 8765, ağda bulma UDP 8766 kullanır.
+2. Android 8.0 ve üzeri telefona **phone-pc-bridge.apk** dosyasını kurun. Telefon ve PC aynı yerel ağda olmalı.
+3. PC’de **Yeni QR** düğmesine basın. Telefonda uygulamanın içinden **QR Tara** seçeneğini açın ve kamera izni verin. Birden fazla ağ varsa PC’de **Sonraki Ağ IP** ile telefona bağlı ağı seçin.
+
+### Erişim ve güvenlik
+
+- Eski sürümlerde yerel ağdaki komutlar varsayılan olarak kimlik doğrulaması olmadan, açık metinle iletilebiliyordu. v1.4.0 ile kontrol bağlantısı HTTPS kullanır. Telefon PC sertifikasını QR üzerinden doğrular. PC her komutta telefona verdiği erişim anahtarını denetler.
+- Windows kimlik dosyasını kullanıcı hesabıyla korur. Telefonda eşleşme bilgileri Android Keystore ile şifrelenir.
+- Telefon kaybolursa PC’de **Eşleşmeleri sil** seçeneğini onaylayın. Tüm telefonların erişimi iptal olur. Kullanacağınız cihazları tekrar eşleştirin. Telefondan PC’yi unutmak yalnızca o telefondaki kaydı siler.
+- Eşleşen telefon PC’de uygulama açabilir, klavye ve fareyi kontrol edebilir. Yalnızca güvendiğiniz cihazları eşleştirin. Portları internete açmayın. Bilinmeyen kaynaklardan yapılandırma dosyası almayın.
 
 ### İsteğe Bağlı `actions.json` Özelleştirmesi
 
@@ -24,9 +32,7 @@ Uygulama varsayılan olarak `%APPDATA%`, `%LOCALAPPDATA%` ve `%USERPROFILE%` ort
 
 Açık uygulamalar listesindeki **Kapat** düğmesi seçilen pencereye Windows’un normal kapatma isteğini gönderir. Uygulama kaydetmeyi sorabilir veya sistem tepsisine küçülebilir.
 
-**Görünüm ayarları** içinden kendi görselinizi seçin. İki ekran yönünde aynı görseli veya her yön için ayrı bir görsel kullanabilirsiniz. Doldur kenarlardan kırpar, Sığdır tüm görseli gösterir. Görsel seçmediğinizde düz koyu zemin kullanılır.
-
-Bu sürümü yalnızca güvendiğiniz yerel ağda kullanın. Sunucu erişim belirteci tanımlanmadığında yerel ağdan gelen kontrol isteklerini kimlik doğrulamadan kabul eder. Bağlantı HTTP kullanır. Kontrol portunu internete açmayın.
+**Görünüm ayarları** içinden kendi görselinizi seçin. İki ekran yönünde aynı görseli veya her yön için ayrı bir görsel kullanabilirsiniz. Dikey ve yatay seçimler ayrı kaydedilir. İlk ayarda **Dikey – Sığdır** tüm görseli gösterir. **Yatay – Doldur** ekranı kaplamak için kenarlardan kırpar. Önceden kaydedilmiş tercihler korunur. Görsel seçmediğinizde düz koyu zemin kullanılır.
 
 ## Kaynaktan Derleme
 
