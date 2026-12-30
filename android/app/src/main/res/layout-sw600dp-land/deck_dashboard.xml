@@ -588,8 +588,19 @@
                 android:layout_height="0dp"
                 android:layout_weight="1"
                 android:orientation="horizontal">
-                <ImageButton android:id="@+id/landAppObs" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_deck_icon_tile" android:contentDescription="@string/app_obs" android:padding="16dp" android:scaleType="fitCenter" android:src="@drawable/logo_obs" />
+                <ImageButton android:id="@+id/landAppSteam" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_deck_icon_tile" android:contentDescription="@string/app_steam" android:padding="16dp" android:scaleType="fitCenter" android:src="@drawable/ic_steam" />
+                <ImageButton android:id="@+id/landAppSpotify" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_deck_icon_tile" android:contentDescription="@string/app_spotify" android:padding="16dp" android:scaleType="fitCenter" android:src="@drawable/ic_spotify" />
+                <ImageButton android:id="@+id/landAppYtMusic" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_deck_icon_tile" android:contentDescription="@string/app_youtube_music" android:padding="16dp" android:scaleType="fitCenter" android:src="@drawable/ic_youtube_music" />
+                <ImageButton android:id="@+id/landAppYoutube" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_deck_icon_tile" android:contentDescription="@string/app_youtube" android:padding="16dp" android:scaleType="fitCenter" android:src="@drawable/ic_youtube" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:orientation="horizontal">
                 <ImageButton android:id="@+id/landAppDiscord" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_deck_icon_tile" android:contentDescription="@string/app_discord" android:padding="16dp" android:scaleType="fitCenter" android:src="@drawable/logo_discord" />
+                <ImageButton android:id="@+id/landAppObs" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_deck_icon_tile" android:contentDescription="@string/app_obs" android:padding="16dp" android:scaleType="fitCenter" android:src="@drawable/logo_obs" />
                 <ImageButton android:id="@+id/landAppFirefox" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_deck_icon_tile" android:contentDescription="@string/app_firefox" android:padding="16dp" android:scaleType="fitCenter" android:src="@drawable/logo_firefox" />
                 <ImageButton android:id="@+id/landAppVscode" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_deck_icon_tile" android:contentDescription="@string/app_vscode" android:padding="16dp" android:scaleType="fitCenter" android:src="@drawable/logo_vscode" />
             </LinearLayout>
@@ -599,20 +610,9 @@
                 android:layout_height="0dp"
                 android:layout_weight="1"
                 android:orientation="horizontal">
-                <ImageButton android:id="@+id/landAppObsidian" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_deck_icon_tile" android:contentDescription="@string/app_obsidian" android:padding="16dp" android:scaleType="fitCenter" android:src="@drawable/logo_obsidian" />
-                <ImageButton android:id="@+id/landAppYoutube" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_deck_icon_tile" android:contentDescription="@string/app_youtube" android:padding="16dp" android:scaleType="fitCenter" android:src="@drawable/ic_youtube" />
                 <ImageButton android:id="@+id/landAppTerminal" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_deck_icon_tile" android:contentDescription="@string/app_terminal" android:padding="16dp" android:scaleType="fitCenter" android:src="@drawable/ic_terminal" />
-                <ImageButton android:id="@+id/landAppTlauncher" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_deck_icon_tile" android:contentDescription="@string/app_tlauncher" android:padding="16dp" android:scaleType="fitCenter" android:src="@drawable/logo_tlauncher" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1"
-                android:orientation="horizontal">
                 <ImageButton android:id="@+id/landAppGithub" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_deck_icon_tile" android:contentDescription="@string/app_github" android:padding="16dp" android:scaleType="fitCenter" android:src="@drawable/ic_github" />
-                <ImageButton android:id="@+id/landAppAnimecix" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_deck_icon_tile" android:contentDescription="@string/app_animecix_name" android:padding="16dp" android:scaleType="fitCenter" android:src="@drawable/logo_animecix" />
-                <ImageButton android:id="@+id/landAppSloyce" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_deck_icon_tile" android:contentDescription="@string/app_sloyce" android:padding="16dp" android:scaleType="fitCenter" android:src="@drawable/ic_sloyce" />
+                <ImageButton android:id="@+id/landAppObsidian" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_deck_icon_tile" android:contentDescription="@string/app_obsidian" android:padding="16dp" android:scaleType="fitCenter" android:src="@drawable/logo_obsidian" />
                 <ImageButton android:id="@+id/landAppWallpaper" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_deck_icon_tile" android:contentDescription="@string/app_wallpaper_engine" android:padding="16dp" android:scaleType="fitCenter" android:src="@drawable/ic_wallpaper_engine" />
             </LinearLayout>
         </LinearLayout>

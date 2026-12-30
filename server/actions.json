@@ -2,6 +2,36 @@
   "host": "0.0.0.0",
   "port": 8765,
   "actions": {
+    "steam": {
+      "kind": "protocol",
+      "target": "steam://open/main",
+      "args": []
+    },
+    "spotify": {
+      "kind": "protocol",
+      "target": "spotify:",
+      "args": []
+    },
+    "youtube_music": {
+      "kind": "protocol",
+      "target": "https://music.youtube.com",
+      "args": []
+    },
+    "youtube": {
+      "kind": "protocol",
+      "target": "https://www.youtube.com",
+      "args": []
+    },
+    "github": {
+      "kind": "protocol",
+      "target": "https://github.com",
+      "args": []
+    },
+    "browser": {
+      "kind": "protocol",
+      "target": "https://www.google.com",
+      "args": []
+    },
     "tlauncher": {
       "kind": "executable",
       "target": "%APPDATA%\\.minecraft\\TLauncher.exe",
@@ -31,25 +61,10 @@
       "target": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
       "args": []
     },
-    "t3code": {
-      "kind": "executable",
-      "target": "%LOCALAPPDATA%\\Programs\\t3code\\T3 Code (Beta).exe",
-      "args": []
-    },
     "discord": {
       "kind": "executable",
       "target": "%LOCALAPPDATA%\\Discord\\Discord.exe",
       "args": []
-    },
-    "youtube_music": {
-      "kind": "executable",
-      "target": "C:\\Program Files\\Mozilla Firefox\\firefox.exe",
-      "args": ["https://music.youtube.com"]
-    },
-    "youtube": {
-      "kind": "executable",
-      "target": "C:\\Program Files\\Mozilla Firefox\\firefox.exe",
-      "args": ["https://www.youtube.com"]
     },
     "wallpaper_engine": {
       "kind": "executable",
@@ -61,16 +76,6 @@
       "target": "%LOCALAPPDATA%\\Programs\\Obsidian\\Obsidian.exe",
       "args": []
     },
-    "github": {
-      "kind": "executable",
-      "target": "C:\\Program Files\\Mozilla Firefox\\firefox.exe",
-      "args": ["https://github.com"]
-    },
-    "sloyce": {
-      "kind": "executable",
-      "target": "C:\\Program Files\\Mozilla Firefox\\firefox.exe",
-      "args": ["https://sloyce.com"]
-    },
     "shutdown": {
       "kind": "shutdown",
       "target": "shutdown",
@@ -80,11 +85,6 @@
       "kind": "wake",
       "target": "",
       "args": ["255.255.255.255"]
-    },
-    "animecix": {
-      "kind": "executable",
-      "target": "%LOCALAPPDATA%\\AnimeciX\\AnimeciX.exe",
-      "args": []
     },
     "volume_down": {
       "kind": "media_key",

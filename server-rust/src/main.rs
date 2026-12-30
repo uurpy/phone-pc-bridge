@@ -1016,6 +1016,56 @@ fn spawn_command(command: &mut Command) -> Result<(), String> {
     Ok(())
 }
 
+fn shell_open(target: &str) -> Result<(), String> {
+    let operation: Vec<u16> = "open\0".encode_utf16().collect();
+    let file: Vec<u16> = target.encode_utf16().chain(Some(0)).collect();
+    let result = unsafe {
+        ShellExecuteW(
+            std::ptr::null_mut(),
+            operation.as_ptr(),
+            file.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            1,
+        )
+    };
+    if result > 32 {
+        Ok(())
+    } else {
+        Err(format!("Windows açılamadı ({result})"))
+    }
+}
+
+fn is_allowed_url(raw: &str) -> bool {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.len() > 2048 {
+        return false;
+    }
+    if trimmed.chars().any(|c| c.is_control()) {
+        return false;
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    const ALLOWED_SCHEMES: &[&str] = &[
+        "https://",
+        "http://",
+        "steam://",
+        "spotify://",
+        "spotify:",
+        "discord://",
+        "com.epicgames.launcher://",
+    ];
+    ALLOWED_SCHEMES.iter().any(|scheme| lower.starts_with(scheme))
+}
+
+fn open_url_action(raw: &str) -> ActionResult {
+    let url = raw.trim();
+    if !is_allowed_url(url) {
+        return Err((400, "Geçersiz veya izin verilmeyen link".to_string()));
+    }
+    shell_open(url).map_err(|e| (500, e))?;
+    Ok((200, json!({ "status": "opened", "url": url })))
+}
+
 fn screenshot(output_dir: &str) -> Result<(), String> {
     let dir = Path::new(output_dir);
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
@@ -1184,12 +1234,16 @@ fn launch_action(name: &str) -> ActionResult {
             launched("launched")
         }
         "protocol" => {
-            spawn_command(
-                Command::new("cmd.exe")
-                    .args(["/d", "/c", "start", ""])
-                    .arg(&target),
-            )
-            .map_err(|e| (500, e))?;
+            if is_allowed_url(&target) {
+                shell_open(&target).map_err(|e| (500, e))?;
+            } else {
+                spawn_command(
+                    Command::new("cmd.exe")
+                        .args(["/d", "/c", "start", ""])
+                        .arg(&target),
+                )
+                .map_err(|e| (500, e))?;
+            }
             launched("launched")
         }
         _ => {
@@ -1206,54 +1260,248 @@ fn launch_action(name: &str) -> ActionResult {
     }
 }
 
-fn installed_app_shortcuts() -> Vec<Value> {
+fn shortcut_roots() -> Vec<(PathBuf, usize, &'static str)> {
     let mut roots = Vec::new();
     if let Ok(appdata) = std::env::var("APPDATA") {
-        roots.push(PathBuf::from(appdata).join("Microsoft/Windows/Start Menu/Programs"));
+        roots.push((
+            PathBuf::from(appdata).join("Microsoft/Windows/Start Menu/Programs"),
+            6,
+            "",
+        ));
     }
     if let Ok(program_data) = std::env::var("ProgramData") {
-        roots.push(PathBuf::from(program_data).join("Microsoft/Windows/Start Menu/Programs"));
+        roots.push((
+            PathBuf::from(program_data).join("Microsoft/Windows/Start Menu/Programs"),
+            6,
+            "",
+        ));
     }
-    let mut apps = Vec::new();
-    let mut stack = roots;
-    while let Some(dir) = stack.pop() {
-        let entries = match std::fs::read_dir(&dir) { Ok(entries) => entries, Err(_) => continue };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if path.is_dir() { stack.push(path); continue; }
-            let ext = path.extension().and_then(|value| value.to_str()).unwrap_or("").to_ascii_lowercase();
-            if !["lnk", "url", "appref-ms"].contains(&ext.as_str()) { continue; }
-            let name = match path.file_stem().and_then(|value| value.to_str()) { Some(value) if !value.trim().is_empty() => value.trim(), _ => continue };
-            if ["uninstall", "readme"].iter().any(|skip| name.eq_ignore_ascii_case(skip)) { continue; }
-            let mut hasher = DefaultHasher::new();
-            path.to_string_lossy().to_lowercase().hash(&mut hasher);
-            let id = format!("{:016x}", hasher.finish());
-            let group = path.parent().and_then(|parent| parent.file_name()).and_then(|value| value.to_str()).unwrap_or("");
-            apps.push(json!({"id": id, "name": name, "group": group}));
+    if let Ok(profile) = std::env::var("USERPROFILE") {
+        roots.push((PathBuf::from(profile).join("Desktop"), 2, "Masaüstü"));
+    }
+    if let Ok(public) = std::env::var("PUBLIC") {
+        roots.push((PathBuf::from(public).join("Desktop"), 2, "Masaüstü"));
+    }
+    roots
+}
+
+fn parse_vdf_value(line: &str, key: &str) -> Option<String> {
+    let trimmed = line.trim();
+    let prefix = format!("\"{key}\"");
+    if !trimmed.to_ascii_lowercase().starts_with(&prefix.to_ascii_lowercase()) {
+        return None;
+    }
+    let rest = trimmed[prefix.len()..].trim();
+    let rest = rest.strip_prefix('"')?;
+    let mut out = String::new();
+    let mut chars = rest.chars();
+    while let Some(ch) = chars.next() {
+        if ch == '\\' {
+            if let Some(next) = chars.next() {
+                out.push(next);
+            }
+        } else if ch == '"' {
+            return Some(out);
+        } else {
+            out.push(ch);
         }
     }
-    apps.sort_by(|a, b| a["name"].as_str().unwrap_or("").to_lowercase().cmp(&b["name"].as_str().unwrap_or("").to_lowercase()));
+    None
+}
+
+fn steam_library_dirs() -> Vec<PathBuf> {
+    let mut libs = Vec::new();
+    let mut seen = HashSet::new();
+    let mut candidates = Vec::new();
+    for env_key in ["ProgramFiles(x86)", "ProgramFiles"] {
+        if let Ok(base) = std::env::var(env_key) {
+            candidates.push(PathBuf::from(base).join("Steam"));
+        }
+    }
+    for steam_root in candidates {
+        if !steam_root.exists() {
+            continue;
+        }
+        let key = steam_root.to_string_lossy().to_ascii_lowercase();
+        if seen.insert(key) {
+            libs.push(steam_root.clone());
+        }
+        let vdf = steam_root.join("steamapps").join("libraryfolders.vdf");
+        if let Ok(text) = std::fs::read_to_string(vdf) {
+            for line in text.lines() {
+                if let Some(path_str) = parse_vdf_value(line, "path") {
+                    let lib_path = PathBuf::from(path_str);
+                    if lib_path.exists() {
+                        let lib_key = lib_path.to_string_lossy().to_ascii_lowercase();
+                        if seen.insert(lib_key) {
+                            libs.push(lib_path);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    libs
+}
+
+fn steam_installed_games() -> Vec<Value> {
+    let mut games = Vec::new();
+    let mut seen_ids = HashSet::new();
+    for lib in steam_library_dirs() {
+        let steamapps = lib.join("steamapps");
+        let entries = match std::fs::read_dir(&steamapps) {
+            Ok(entries) => entries,
+            Err(_) => continue,
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let file_name = path
+                .file_name()
+                .and_then(|v| v.to_str())
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            if !file_name.starts_with("appmanifest_") || !file_name.ends_with(".acf") {
+                continue;
+            }
+            let text = match std::fs::read_to_string(&path) {
+                Ok(t) => t,
+                Err(_) => continue,
+            };
+            let mut appid = String::new();
+            let mut name = String::new();
+            for line in text.lines() {
+                if appid.is_empty() {
+                    if let Some(v) = parse_vdf_value(line, "appid") {
+                        appid = v;
+                    }
+                }
+                if name.is_empty() {
+                    if let Some(v) = parse_vdf_value(line, "name") {
+                        name = v;
+                    }
+                }
+            }
+            if appid.is_empty()
+                || name.is_empty()
+                || !appid.bytes().all(|b| b.is_ascii_digit())
+            {
+                continue;
+            }
+            let lower_name = name.to_ascii_lowercase();
+            if lower_name.contains("steamworks common redistributables")
+                || lower_name.starts_with("proton ")
+                || lower_name.starts_with("steam linux runtime")
+            {
+                continue;
+            }
+            if seen_ids.insert(appid.clone()) {
+                games.push(json!({
+                    "id": format!("steam:{appid}"),
+                    "name": name,
+                    "group": "Steam"
+                }));
+            }
+        }
+    }
+    games
+}
+
+fn installed_app_shortcuts() -> Vec<Value> {
+    let mut apps = steam_installed_games();
+    let mut seen_names = HashSet::new();
+    for g in &apps {
+        if let Some(n) = g.get("name").and_then(Value::as_str) {
+            seen_names.insert(n.to_ascii_lowercase());
+        }
+    }
+    for (root, max_depth, default_group) in shortcut_roots() {
+        let mut stack = vec![(root, 0usize)];
+        while let Some((dir, depth)) = stack.pop() {
+            let entries = match std::fs::read_dir(&dir) {
+                Ok(entries) => entries,
+                Err(_) => continue,
+            };
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    if depth < max_depth {
+                        stack.push((path, depth + 1));
+                    }
+                    continue;
+                }
+                let ext = path
+                    .extension()
+                    .and_then(|value| value.to_str())
+                    .unwrap_or("")
+                    .to_ascii_lowercase();
+                if !["lnk", "url", "appref-ms"].contains(&ext.as_str()) {
+                    continue;
+                }
+                let name = match path.file_stem().and_then(|value| value.to_str()) {
+                    Some(value) if !value.trim().is_empty() => value.trim(),
+                    _ => continue,
+                };
+                let lower_name = name.to_ascii_lowercase();
+                if ["uninstall", "readme"].iter().any(|skip| lower_name == *skip) {
+                    continue;
+                }
+                if !seen_names.insert(lower_name) {
+                    continue;
+                }
+                let mut hasher = DefaultHasher::new();
+                path.to_string_lossy().to_lowercase().hash(&mut hasher);
+                let id = format!("{:016x}", hasher.finish());
+                let group = if !default_group.is_empty() {
+                    default_group
+                } else {
+                    path.parent()
+                        .and_then(|parent| parent.file_name())
+                        .and_then(|value| value.to_str())
+                        .unwrap_or("")
+                };
+                apps.push(json!({"id": id, "name": name, "group": group}));
+            }
+        }
+    }
+    apps.sort_by(|a, b| {
+        a["name"]
+            .as_str()
+            .unwrap_or("")
+            .to_lowercase()
+            .cmp(&b["name"].as_str().unwrap_or("").to_lowercase())
+    });
     apps
 }
 
 fn launch_installed_app(id: &str) -> ActionResult {
-    if id.len() != 16 || !id.bytes().all(|byte| byte.is_ascii_hexdigit()) { return Err((400, "invalid app id".into())); }
-    let mut stack = Vec::new();
-    if let Ok(value) = std::env::var("APPDATA") { stack.push(PathBuf::from(value).join("Microsoft/Windows/Start Menu/Programs")); }
-    if let Ok(value) = std::env::var("ProgramData") { stack.push(PathBuf::from(value).join("Microsoft/Windows/Start Menu/Programs")); }
-    while let Some(dir) = stack.pop() {
-        for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
-            let path = entry.path();
-            if path.is_dir() { stack.push(path); continue; }
-            let mut hasher = DefaultHasher::new();
-            path.to_string_lossy().to_lowercase().hash(&mut hasher);
-            if format!("{:016x}", hasher.finish()) == id {
-                let operation: Vec<u16> = "open\0".encode_utf16().collect();
-                let file: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
-                let result = unsafe { ShellExecuteW(std::ptr::null_mut(), operation.as_ptr(), file.as_ptr(),
-                    std::ptr::null(), std::ptr::null(), 1) };
-                return if result > 32 { Ok((200, json!({"status":"launched", "app":id}))) }
-                    else { Err((500, format!("Windows could not open shortcut ({result})"))) };
+    if let Some(appid) = id.strip_prefix("steam:") {
+        if appid.is_empty() || !appid.bytes().all(|b| b.is_ascii_digit()) {
+            return Err((400, "invalid steam app id".into()));
+        }
+        shell_open(&format!("steam://rungameid/{appid}")).map_err(|e| (500, e))?;
+        return Ok((200, json!({"status": "launched", "app": id})));
+    }
+    if id.len() != 16 || !id.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return Err((400, "invalid app id".into()));
+    }
+    for (root, max_depth, _) in shortcut_roots() {
+        let mut stack = vec![(root, 0usize)];
+        while let Some((dir, depth)) = stack.pop() {
+            for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    if depth < max_depth {
+                        stack.push((path, depth + 1));
+                    }
+                    continue;
+                }
+                let mut hasher = DefaultHasher::new();
+                path.to_string_lossy().to_lowercase().hash(&mut hasher);
+                if format!("{:016x}", hasher.finish()) == id {
+                    let target = path.to_string_lossy().to_string();
+                    shell_open(&target).map_err(|e| (500, e))?;
+                    return Ok((200, json!({"status": "launched", "app": id})));
+                }
             }
         }
     }
@@ -1266,6 +1514,7 @@ const CLOSE_ALLOWLIST: &[(&str, &str)] = &[
     ("terminal", "WindowsTerminal.exe"), ("animecix", "AnimeciX.exe"),
     ("t3code", "T3 Code (Beta).exe"),
     ("wallpaper_engine", "wallpaper64.exe"), ("steam", "steam.exe"),
+    ("spotify", "Spotify.exe"),
     ("androidstudio", "studio64.exe"), ("android_studio", "studio64.exe"),
 ];
 
@@ -1331,15 +1580,33 @@ fn focus_window(raw: &str) -> ActionResult {
 
 fn installed_app_icon(id: &str) -> Result<Vec<u8>, String> {
     if id.len() != 16 || !id.bytes().all(|byte| byte.is_ascii_hexdigit()) { return Err("invalid app id".into()); }
-    let mut stack = Vec::new();
-    if let Ok(value) = std::env::var("APPDATA") { stack.push(PathBuf::from(value).join("Microsoft/Windows/Start Menu/Programs")); }
-    if let Ok(value) = std::env::var("ProgramData") { stack.push(PathBuf::from(value).join("Microsoft/Windows/Start Menu/Programs")); }
     let mut shortcut = None;
-    while let Some(dir) = stack.pop() { for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
-        let path = entry.path(); if path.is_dir() { stack.push(path); continue; }
-        let mut hasher = DefaultHasher::new(); path.to_string_lossy().to_lowercase().hash(&mut hasher);
-        if format!("{:016x}", hasher.finish()) == id { shortcut = Some(path); break; }
-    } if shortcut.is_some() { break; } }
+    for (root, max_depth, _) in shortcut_roots() {
+        let mut stack = vec![(root, 0usize)];
+        while let Some((dir, depth)) = stack.pop() {
+            for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    if depth < max_depth {
+                        stack.push((path, depth + 1));
+                    }
+                    continue;
+                }
+                let mut hasher = DefaultHasher::new();
+                path.to_string_lossy().to_lowercase().hash(&mut hasher);
+                if format!("{:016x}", hasher.finish()) == id {
+                    shortcut = Some(path);
+                    break;
+                }
+            }
+            if shortcut.is_some() {
+                break;
+            }
+        }
+        if shortcut.is_some() {
+            break;
+        }
+    }
     let shortcut = shortcut.ok_or("app not found")?;
     let temp = std::env::temp_dir().join(format!("phone-pc-icon-{id}.png"));
     let path64 = base64::encode(shortcut.to_string_lossy().as_bytes());
@@ -1501,7 +1768,7 @@ fn friendly_process_name(process: &str) -> String {
     let known: &[(&str, &str)] = &[
         ("discord.exe", "Discord"), ("obs64.exe", "OBS Studio"), ("firefox.exe", "Firefox"),
         ("code.exe", "VS Code"), ("obsidian.exe", "Obsidian"), ("tlauncher.exe", "TLauncher"),
-        ("steam.exe", "Steam"), ("chrome.exe", "Chrome"), ("msedge.exe", "Edge"),
+        ("steam.exe", "Steam"), ("spotify.exe", "Spotify"), ("chrome.exe", "Chrome"), ("msedge.exe", "Edge"),
         ("explorer.exe", "Dosya Gezgini"), ("windowsterminal.exe", "Terminal"),
         ("powershell.exe", "PowerShell"), ("pwsh.exe", "PowerShell"), ("cmd.exe", "Komut İstemi"),
         ("studio64.exe", "Android Studio"), ("wallpaper64.exe", "Wallpaper Engine"),
@@ -1717,6 +1984,14 @@ fn handle(request: &Request) -> (u16, Value) {
                     }
                 }
                 None => (400, json!({ "error": "text is required" })),
+            }
+        }
+        ("POST", "/open-url") => {
+            let payload = body_json(request);
+            let url = payload.get("url").and_then(|v| v.as_str()).unwrap_or("");
+            match open_url_action(url) {
+                Ok((status, body)) => (status, body),
+                Err((status, error)) => (status, json!({ "error": error })),
             }
         }
         _ if request.method == "POST" && path.starts_with("/launch/") => {

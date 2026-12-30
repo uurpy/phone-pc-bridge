@@ -99,7 +99,7 @@ public class MainActivity extends Activity {
     private static final int BACKGROUND_IMAGE_REQUEST = 1002;
     private static final int CAMERA_PERMISSION_REQUEST = 1003;
     private static final int QR_SCAN_REQUEST = 1004;
-    private static final String PREF_LAND_APP_ORDER = "land_app_order";
+    private static final String PREF_LAND_APP_ORDER = "land_app_order_v2";
     private static final String PREF_PC_HOST = "pc_host";
     private static final String PREF_PC_PORT = "pc_port";
     // Bearer token yalnızca kullanıcı tarafından girilir; APK'ya derlenmez.
@@ -189,11 +189,12 @@ public class MainActivity extends Activity {
     private final ArrayList<String> addedAppActions = new ArrayList<>();
     private static final String PREF_ADDED_APP_ACTIONS = "added_app_actions";
     private static final String PREF_ADDED_APP_NAMES = "added_app_names";
+    private static final String PREF_CUSTOM_LINKS = "custom_links";
     private static final String[] ADDABLE_APP_ACTIONS = {
-            "t3code", "wake", "youtube_music", "screenshot"
+            "steam", "spotify", "youtube_music", "browser", "wake", "screenshot"
     };
     private static final String[] ADDABLE_APP_LABELS = {
-            "T3 Code", "PC Uyandır", "YouTube Music", "Ekran görüntüsü"
+            "Steam", "Spotify", "YouTube Music", "Tarayıcı", "PC Uyandır", "Ekran görüntüsü"
     };
     private final Map<String, View> deckTileViews = new HashMap<>();
     private LinearLayout deckRunningAppsList;
@@ -205,18 +206,18 @@ public class MainActivity extends Activity {
             R.id.landQuickGroup, R.id.landAppsGroup, R.id.landNavGroup
     };
     private static final String[] DEFAULT_LAND_APP_ORDER = {
-            "obs", "discord", "firefox", "vscode", "obsidian", "youtube",
-            "terminal", "tlauncher", "github", "animecix", "sloyce", "wallpaper_engine"
+            "steam", "spotify", "youtube_music", "youtube", "discord", "obs",
+            "firefox", "vscode", "terminal", "github", "obsidian", "wallpaper_engine"
     };
     private static final int[] LAND_APP_BUTTON_IDS = {
-            R.id.landAppObs, R.id.landAppDiscord, R.id.landAppFirefox, R.id.landAppVscode,
-            R.id.landAppObsidian, R.id.landAppYoutube, R.id.landAppTerminal, R.id.landAppTlauncher,
-            R.id.landAppGithub, R.id.landAppAnimecix, R.id.landAppSloyce, R.id.landAppWallpaper
+            R.id.landAppSteam, R.id.landAppSpotify, R.id.landAppYtMusic, R.id.landAppYoutube,
+            R.id.landAppDiscord, R.id.landAppObs, R.id.landAppFirefox, R.id.landAppVscode,
+            R.id.landAppTerminal, R.id.landAppGithub, R.id.landAppObsidian, R.id.landAppWallpaper
     };
     private static final int[] LAND_APP_DRAWABLES = {
-            R.drawable.logo_obs, R.drawable.logo_discord, R.drawable.logo_firefox, R.drawable.logo_vscode,
-            R.drawable.logo_obsidian, R.drawable.ic_youtube, R.drawable.ic_terminal, R.drawable.logo_tlauncher,
-            R.drawable.ic_github, R.drawable.logo_animecix, R.drawable.ic_sloyce, R.drawable.ic_wallpaper_engine
+            R.drawable.ic_steam, R.drawable.ic_spotify, R.drawable.ic_youtube_music, R.drawable.ic_youtube,
+            R.drawable.logo_discord, R.drawable.logo_obs, R.drawable.logo_firefox, R.drawable.logo_vscode,
+            R.drawable.ic_terminal, R.drawable.ic_github, R.drawable.logo_obsidian, R.drawable.ic_wallpaper_engine
     };
     private EditText keyboardInput;
     private int currentPage = PAGE_DECK;
@@ -315,14 +316,14 @@ public class MainActivity extends Activity {
         findViewById(R.id.key7).setOnClickListener(view -> launch("vscode"));
         findViewById(R.id.key8).setOnClickListener(view -> launch("discord"));
         findViewById(R.id.discordLaunchButton).setOnClickListener(view -> launch("discord"));
+        findViewById(R.id.keySteam).setOnClickListener(view -> launch("steam"));
+        findViewById(R.id.keySpotify).setOnClickListener(view -> launch("spotify"));
         findViewById(R.id.key9).setOnClickListener(view -> launch("youtube_music"));
         findViewById(R.id.key10).setOnClickListener(view -> launch("obsidian"));
         findViewById(R.id.key11).setOnClickListener(view -> launch("github"));
-        findViewById(R.id.key12).setOnClickListener(view -> launch("sloyce"));
         findViewById(R.id.key13).setOnClickListener(view -> confirmShutdown());
         findViewById(R.id.key14).setOnClickListener(view -> launch("wake"));
         findViewById(R.id.key15).setOnClickListener(view -> launch("t3code"));
-        findViewById(R.id.key16).setOnClickListener(view -> launch("animecix"));
         findViewById(R.id.key18).setOnClickListener(view -> launch("volume_down"));
         findViewById(R.id.key19).setOnClickListener(view -> launch("seek_back"));
         findViewById(R.id.key20).setOnClickListener(view -> launch("play_pause"));
@@ -496,7 +497,12 @@ public class MainActivity extends Activity {
         appScrollContent.addView(firstRow, new LinearLayout.LayoutParams(-1, dp(76)));
         String saved = getSharedPreferences(PREFS_VISUAL, MODE_PRIVATE)
                 .getString(PREF_ADDED_APP_ACTIONS, "");
-        if (!saved.isEmpty()) addedAppActions.addAll(Arrays.asList(saved.split(",")));
+        addedAppActions.clear();
+        if (!saved.isEmpty()) {
+            for (String item : saved.split(",")) {
+                if (!item.trim().isEmpty()) addedAppActions.add(item.trim());
+            }
+        }
         for (String action : addedAppActions) appendAddedApp(action);
         appendAddButton();
         refreshAddedAppNames();
@@ -519,7 +525,7 @@ public class MainActivity extends Activity {
         scroll.addView(appScrollContent, new FrameLayout.LayoutParams(-1, -2));
         Button addApp = new Button(this);
         addApp.setTag("landscape-add-app-button");
-        addApp.setText("+  Uygulama ekle");
+        addApp.setText(R.string.add_app_or_link);
         addApp.setTextSize(12);
         addApp.setAllCaps(false);
         addApp.setTextColor(getColor(R.color.deck_amber));
@@ -527,7 +533,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams addParams = new LinearLayout.LayoutParams(-1, dp(38));
         addParams.setMargins(dp(3), dp(1), dp(3), dp(3));
         appsGroup.addView(addApp, addParams);
-        addApp.setOnClickListener(view -> openAppPicker());
+        addApp.setOnClickListener(view -> openAddMenu());
         appsGroup.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
         for (View row : rows) {
             row.setLayoutParams(new LinearLayout.LayoutParams(-1, rowHeight));
@@ -537,7 +543,12 @@ public class MainActivity extends Activity {
         appTileWidth = Math.max(dp(72), appsGroup.getWidth() - dp(20));
         String saved = getSharedPreferences(PREFS_VISUAL, MODE_PRIVATE)
                 .getString(PREF_ADDED_APP_ACTIONS, "");
-        if (!saved.isEmpty()) addedAppActions.addAll(Arrays.asList(saved.split(",")));
+        addedAppActions.clear();
+        if (!saved.isEmpty()) {
+            for (String item : saved.split(",")) {
+                if (!item.trim().isEmpty()) addedAppActions.add(item.trim());
+            }
+        }
         for (String action : addedAppActions) appendAddedApp(action);
         appendAddButton();
         refreshAddedAppNames();
@@ -551,37 +562,70 @@ public class MainActivity extends Activity {
         }
         LinearLayout row = lastDynamicAppRowWithSpace();
         if (row == null) row = newDynamicAppRow();
-        ImageButton button = new ImageButton(this);
-        button.setImageResource(appDrawableForAction(action));
-        button.setContentDescription(labelForAction(action));
-        button.setTag(action);
-        button.setBackgroundResource(R.drawable.bg_deck_icon_tile);
-        button.setPadding(dp(14), dp(14), dp(14), dp(14));
-        button.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        LinearLayout tile = new LinearLayout(this);
+        tile.setOrientation(LinearLayout.VERTICAL);
+        tile.setGravity(Gravity.CENTER);
+        tile.setTag(action);
+        tile.setBackgroundResource(R.drawable.bg_deck_icon_tile);
+        tile.setPadding(dp(4), dp(6), dp(4), dp(6));
+        tile.setClickable(true);
+        tile.setFocusable(true);
+        String label = labelForAction(action);
+        tile.setContentDescription(label);
+
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(appDrawableForAction(action));
+        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        tile.addView(icon, new LinearLayout.LayoutParams(dp(28), dp(28)));
+
+        TextView caption = new TextView(this);
+        caption.setTag("tile-label");
+        caption.setText(label);
+        caption.setTextSize(10);
+        caption.setTextColor(getColor(R.color.deck_text));
+        caption.setGravity(Gravity.CENTER);
+        caption.setMaxLines(2);
+        caption.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams captionParams = new LinearLayout.LayoutParams(-1, -2);
+        captionParams.topMargin = dp(3);
+        tile.addView(caption, captionParams);
+
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -1, 1f);
         params.setMargins(dp(4), dp(4), dp(4), dp(4));
-        row.addView(button, params);
-        button.setOnClickListener(view -> {
+        row.addView(tile, params);
+        tile.setOnClickListener(view -> {
+            String currentLabel = labelForAction(action);
             if (action.startsWith("installed:")) {
                 String id = action.substring("installed:".length());
-                String label = labelForAction(action);
-                actionExecutor.execute(() -> request("/launch-installed/" + id, true, label));
-            } else launch(action);
+                setActionStatus(getString(R.string.action_sending, currentLabel));
+                actionExecutor.execute(() -> request("/launch-installed/" + id, true, currentLabel));
+            } else if (action.startsWith("link:")) {
+                String url = customLinkUrl(action);
+                if (url.isEmpty()) {
+                    setActionStatus("Link bulunamadı");
+                } else {
+                    openCustomUrl(currentLabel, url);
+                }
+            } else {
+                launch(action);
+            }
         });
-        button.setOnLongClickListener(view -> {
+        tile.setOnLongClickListener(view -> {
             new AlertDialog.Builder(this)
                     .setTitle("Deck’ten kaldır")
-                    .setMessage(labelForAction(action) + " uygulamasını deck’ten kaldırmak istiyor musun?")
+                    .setMessage(labelForAction(action) + " öğesini deck’ten kaldırmak istiyor musun?")
                     .setNegativeButton("Vazgeç", null)
                     .setPositiveButton("Kaldır", (dialog, which) -> removeAddedApp(action))
                     .show();
             return true;
         });
-        if (action.startsWith("installed:")) loadInstalledAppIcon(action, button);
+        if (action.startsWith("installed:") && !action.startsWith("installed:steam:")) {
+            loadInstalledAppIcon(action, icon);
+        }
         appendAddButton();
     }
 
-    private void loadInstalledAppIcon(String action, ImageButton target) {
+    private void loadInstalledAppIcon(String action, ImageView target) {
         String appId = action.substring("installed:".length());
         actionExecutor.execute(() -> {
             try {
@@ -636,7 +680,129 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -1, 1f);
         params.setMargins(dp(4), dp(4), dp(8), dp(4));
         row.addView(add, params);
-        add.setOnClickListener(view -> openAppPicker());
+        add.setOnClickListener(view -> openAddMenu());
+    }
+
+    private void openAddMenu() {
+        String[] options = {
+                getString(R.string.add_menu_pc_app),
+                getString(R.string.add_menu_custom_link)
+        };
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.add_menu_title)
+                .setItems(options, (dialog, which) -> {
+                    if (which == 0) openAppPicker();
+                    else openCustomLinkDialog();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private boolean isAllowedCustomUrl(String url) {
+        if (url == null) return false;
+        String lower = url.trim().toLowerCase(java.util.Locale.ROOT);
+        if (lower.isEmpty() || lower.length() > 2048) return false;
+        return lower.startsWith("https://")
+                || lower.startsWith("http://")
+                || lower.startsWith("steam://")
+                || lower.startsWith("spotify://")
+                || lower.startsWith("spotify:")
+                || lower.startsWith("discord://")
+                || lower.startsWith("com.epicgames.launcher://");
+    }
+
+    private String customLinkUrl(String action) {
+        try {
+            JSONObject links = new JSONObject(getSharedPreferences(PREFS_VISUAL, MODE_PRIVATE)
+                    .getString(PREF_CUSTOM_LINKS, "{}"));
+            JSONObject item = links.optJSONObject(action);
+            return item == null ? "" : item.optString("url", "");
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+
+    private void openCustomLinkDialog() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(12), dp(20), dp(4));
+
+        EditText nameInput = new EditText(this);
+        nameInput.setHint(R.string.add_link_name_hint);
+        nameInput.setSingleLine(true);
+        box.addView(nameInput);
+
+        EditText urlInput = new EditText(this);
+        urlInput.setHint(R.string.add_link_url_hint);
+        urlInput.setSingleLine(true);
+        urlInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        LinearLayout.LayoutParams urlParams = new LinearLayout.LayoutParams(-1, -2);
+        urlParams.topMargin = dp(8);
+        box.addView(urlInput, urlParams);
+
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.add_link_title)
+                .setView(box)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton("Ekle", (dialog, which) -> {
+                    String name = nameInput.getText().toString().trim();
+                    String url = urlInput.getText().toString().trim();
+                    if (!url.contains("://") && !url.toLowerCase(java.util.Locale.ROOT).startsWith("spotify:")) {
+                        url = "https://" + url;
+                    }
+                    if (!isAllowedCustomUrl(url)) {
+                        setActionStatus(getString(R.string.add_link_invalid));
+                        return;
+                    }
+                    if (name.isEmpty()) {
+                        try {
+                            String host = Uri.parse(url).getHost();
+                            name = (host != null && !host.isEmpty()) ? host.replaceFirst("^www\\.", "") : "Link";
+                        } catch (Exception ignored) {
+                            name = "Link";
+                        }
+                    }
+                    String id = "link:" + System.currentTimeMillis();
+                    SharedPreferences prefs = getSharedPreferences(PREFS_VISUAL, MODE_PRIVATE);
+                    try {
+                        JSONObject links = new JSONObject(prefs.getString(PREF_CUSTOM_LINKS, "{}"));
+                        JSONObject entry = new JSONObject();
+                        entry.put("name", name);
+                        entry.put("url", url);
+                        links.put(id, entry);
+                        JSONObject names = new JSONObject(prefs.getString(PREF_ADDED_APP_NAMES, "{}"));
+                        names.put(id, name);
+                        addedAppActions.add(id);
+                        prefs.edit()
+                                .putString(PREF_CUSTOM_LINKS, links.toString())
+                                .putString(PREF_ADDED_APP_NAMES, names.toString())
+                                .putString(PREF_ADDED_APP_ACTIONS, String.join(",", addedAppActions))
+                                .apply();
+                        appendAddedApp(id);
+                        setActionStatus(name + " eklendi");
+                    } catch (Exception ignored) {
+                        setActionStatus("Link kaydedilemedi");
+                    }
+                })
+                .show();
+    }
+
+    private void openCustomUrl(String label, String url) {
+        setActionStatus(getString(R.string.action_sending, label));
+        JSONObject payload = new JSONObject();
+        try {
+            payload.put("url", url);
+        } catch (Exception ignored) {
+            return;
+        }
+        actionExecutor.execute(() -> {
+            try {
+                sendMouseJson("/open-url", payload);
+                setActionStatus(getString(R.string.action_sent, label));
+            } catch (Exception ignored) {
+                setActionStatus(getString(R.string.action_failed, label));
+            }
+        });
     }
 
     private LinearLayout lastDynamicAppRow() {
@@ -691,29 +857,83 @@ public class MainActivity extends Activity {
                 }
                 runOnUiThread(() -> {
                     if (labels.isEmpty()) { setActionStatus("PC uygulama listesi bulunamadı"); return; }
-                    new AlertDialog.Builder(this).setTitle("PC uygulaması ekle")
-                            .setItems(labels.toArray(new String[0]), (dialog, which) -> {
-                                String action = actions.get(which);
-                                String name = labels.get(which).split(" · ", 2)[0];
-                                addedAppActions.add(action);
-                                SharedPreferences prefs = getSharedPreferences(PREFS_VISUAL, MODE_PRIVATE);
-                                try {
-                                    JSONObject names = new JSONObject(prefs.getString(PREF_ADDED_APP_NAMES, "{}"));
-                                    names.put(action, name);
-                                    prefs.edit().putString(PREF_ADDED_APP_NAMES, names.toString())
-                                            .putString(PREF_ADDED_APP_ACTIONS, String.join(",", addedAppActions)).apply();
-                                } catch (Exception ignored) { }
-                                appendAddedApp(action);
-                            }).show();
+                    LinearLayout box = new LinearLayout(this);
+                    box.setOrientation(LinearLayout.VERTICAL);
+                    box.setPadding(dp(16), dp(8), dp(16), dp(4));
+
+                    EditText search = new EditText(this);
+                    search.setHint(R.string.search_apps_hint);
+                    search.setSingleLine(true);
+                    box.addView(search);
+
+                    android.widget.ListView listView = new android.widget.ListView(this);
+                    ArrayList<String> filteredLabels = new ArrayList<>(labels);
+                    ArrayList<String> filteredActions = new ArrayList<>(actions);
+                    android.widget.ArrayAdapter<String> adapter = new android.widget.ArrayAdapter<>(
+                            this, android.R.layout.simple_list_item_1, filteredLabels);
+                    listView.setAdapter(adapter);
+                    box.addView(listView, new LinearLayout.LayoutParams(-1, dp(360)));
+
+                    AlertDialog pickerDialog = new AlertDialog.Builder(this)
+                            .setTitle("PC uygulaması / oyun ekle")
+                            .setView(box)
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .create();
+
+                    search.addTextChangedListener(new android.text.TextWatcher() {
+                        @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+                        @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+                        @Override public void afterTextChanged(android.text.Editable s) {
+                            String q = s.toString().trim().toLowerCase(java.util.Locale.ROOT);
+                            filteredLabels.clear();
+                            filteredActions.clear();
+                            for (int i = 0; i < labels.size(); i++) {
+                                if (q.isEmpty() || labels.get(i).toLowerCase(java.util.Locale.ROOT).contains(q)) {
+                                    filteredLabels.add(labels.get(i));
+                                    filteredActions.add(actions.get(i));
+                                }
+                            }
+                            adapter.notifyDataSetChanged();
+                        }
+                    });
+
+                    listView.setOnItemClickListener((parent, view, position, id) -> {
+                        String action = filteredActions.get(position);
+                        String name = filteredLabels.get(position).split(" · ", 2)[0];
+                        addedAppActions.add(action);
+                        SharedPreferences prefs = getSharedPreferences(PREFS_VISUAL, MODE_PRIVATE);
+                        try {
+                            JSONObject names = new JSONObject(prefs.getString(PREF_ADDED_APP_NAMES, "{}"));
+                            names.put(action, name);
+                            prefs.edit().putString(PREF_ADDED_APP_NAMES, names.toString())
+                                    .putString(PREF_ADDED_APP_ACTIONS, String.join(",", addedAppActions)).apply();
+                        } catch (Exception ignored) { }
+                        appendAddedApp(action);
+                        pickerDialog.dismiss();
+                    });
+                    pickerDialog.show();
                 });
             } catch (Exception error) { setActionStatus("PC uygulamaları alınamadı"); }
         });
     }
 
     private int appDrawableForAction(String action) {
+        if (action.startsWith("installed:steam:")) return R.drawable.ic_steam;
         if (action.startsWith("installed:")) return R.drawable.ic_nav_pc;
+        if (action.startsWith("link:")) {
+            String url = customLinkUrl(action).toLowerCase(java.util.Locale.ROOT);
+            if (url.contains("music.youtube.")) return R.drawable.ic_youtube_music;
+            if (url.contains("youtube.") || url.contains("youtu.be")) return R.drawable.ic_youtube;
+            if (url.contains("spotify")) return R.drawable.ic_spotify;
+            if (url.startsWith("steam://") || url.contains("steampowered.com")) return R.drawable.ic_steam;
+            if (url.contains("github.com")) return R.drawable.ic_github;
+            if (url.contains("discord.")) return R.drawable.logo_discord;
+            return R.drawable.ic_link;
+        }
         switch (action) {
-            case "t3code": return R.drawable.ic_nav_pc;
+            case "steam": return R.drawable.ic_steam;
+            case "spotify": return R.drawable.ic_spotify;
+            case "browser": return R.drawable.ic_browser;
             case "wake": return R.drawable.ic_power;
             case "youtube_music": return R.drawable.ic_youtube_music;
             case "screenshot": return R.drawable.ic_screenshot;
@@ -722,13 +942,13 @@ public class MainActivity extends Activity {
     }
 
     private String labelForAction(String action) {
-        if (action.startsWith("installed:")) {
+        if (action.startsWith("installed:") || action.startsWith("link:")) {
             try {
                 String name = new JSONObject(getSharedPreferences(PREFS_VISUAL, MODE_PRIVATE)
                         .getString(PREF_ADDED_APP_NAMES, "{}")).optString(action, "");
                 if (!name.isEmpty()) return name;
             } catch (Exception ignored) { }
-            return action.substring("installed:".length());
+            return action.startsWith("link:") ? "Link" : action.substring("installed:".length());
         }
         for (int i = 0; i < ADDABLE_APP_ACTIONS.length; i++) {
             if (ADDABLE_APP_ACTIONS[i].equals(action)) return ADDABLE_APP_LABELS[i];
@@ -758,8 +978,14 @@ public class MainActivity extends Activity {
                         if (!(row instanceof ViewGroup)) continue;
                         for (int i = 0; i < ((ViewGroup) row).getChildCount(); i++) {
                             View child = ((ViewGroup) row).getChildAt(i);
-                            if (child instanceof ImageButton && child.getTag() instanceof String) {
-                                child.setContentDescription(labelForAction((String) child.getTag()));
+                            if (child.getTag() instanceof String) {
+                                String tag = (String) child.getTag();
+                                if (tag.startsWith("installed:") || tag.startsWith("link:")) {
+                                    String label = labelForAction(tag);
+                                    child.setContentDescription(label);
+                                    TextView caption = child.findViewWithTag("tile-label");
+                                    if (caption != null) caption.setText(label);
+                                }
                             }
                         }
                     }
@@ -780,8 +1006,17 @@ public class MainActivity extends Activity {
                 }
             }
         }
-        getSharedPreferences(PREFS_VISUAL, MODE_PRIVATE).edit()
-                .putString(PREF_ADDED_APP_ACTIONS, String.join(",", addedAppActions)).apply();
+        SharedPreferences prefs = getSharedPreferences(PREFS_VISUAL, MODE_PRIVATE);
+        SharedPreferences.Editor editor = prefs.edit()
+                .putString(PREF_ADDED_APP_ACTIONS, String.join(",", addedAppActions));
+        if (action.startsWith("link:")) {
+            try {
+                JSONObject links = new JSONObject(prefs.getString(PREF_CUSTOM_LINKS, "{}"));
+                links.remove(action);
+                editor.putString(PREF_CUSTOM_LINKS, links.toString());
+            } catch (Exception ignored) { }
+        }
+        editor.apply();
     }
 
     private void setupDeckTileEditor() {
@@ -1031,7 +1266,7 @@ public class MainActivity extends Activity {
         int[] tileIds = {
                 R.id.key1, R.id.key2, R.id.key3, R.id.key4, R.id.key5,
                 R.id.key6, R.id.key7, R.id.key8, R.id.key9, R.id.key10,
-                R.id.key11, R.id.key12, R.id.key16, R.id.key24, R.id.key25
+                R.id.key11, R.id.keySteam, R.id.keySpotify, R.id.key24, R.id.key25
         };
         for (int id : tileIds) {
             Button tile = findViewById(id);
@@ -2385,6 +2620,9 @@ public class MainActivity extends Activity {
         switch (action) {
             case "tlauncher": return getString(R.string.action_tlauncher);
             case "obs": return getString(R.string.action_obs);
+            case "steam": return getString(R.string.action_steam);
+            case "spotify": return getString(R.string.action_spotify);
+            case "browser": return getString(R.string.action_browser);
             case "firefox": return getString(R.string.action_firefox);
             case "screenshot": return getString(R.string.action_screenshot);
             case "terminal": return getString(R.string.action_terminal);
