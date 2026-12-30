@@ -70,6 +70,7 @@ public class QrScannerActivity extends Activity implements SurfaceHolder.Callbac
         root.addView(cancel, cancelParams);
 
         setContentView(root);
+        MainActivity.applyInsets(root);
         surfaceView.getHolder().addCallback(this);
     }
 

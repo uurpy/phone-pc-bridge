@@ -13,8 +13,6 @@ import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Matrix;
-import android.graphics.RectF;
-import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Bundle;
@@ -93,7 +91,14 @@ public class MainActivity extends Activity {
     private static final String PREF_BACKGROUND_BRIGHTNESS = "background_brightness";
     private static final String PREF_PANEL_TRANSPARENCY = "panel_transparency";
     private static final String PREF_BACKGROUND_IMAGE_URI = "background_image_uri";
-    private static final int BACKGROUND_IMAGE_REQUEST = 1002;
+    private static final int BACKGROUND_IMAGE_REQUEST = 1102;
+    private static final int PORTRAIT_IMAGE_REQUEST = 1103;
+    private static final int LANDSCAPE_IMAGE_REQUEST = 1104;
+    private static final String PORTRAIT_URI = "portrait_wallpaper";
+    private static final String LANDSCAPE_URI = "landscape_wallpaper";
+    private final ExecutorService imageLoader = Executors.newSingleThreadExecutor();
+    private int wallpaperGeneration;
+    private ImageView wallpaper;
     private static final int CAMERA_PERMISSION_REQUEST = 1003;
     private static final int QR_SCAN_REQUEST = 1004;
     private static final String PREF_PC_HOST = "pc_host";
@@ -240,6 +245,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+        applyInsets(findViewById(R.id.appRoot));
 
         statusText = findViewById(R.id.statusText);
         nowPlayingText = findViewById(R.id.nowPlayingText);
@@ -340,31 +346,43 @@ public class MainActivity extends Activity {
         refreshAddedAppNames();
     }
 
+    static void applyInsets(View root) {
+        if (android.os.Build.VERSION.SDK_INT < 35) return;
+        root.setOnApplyWindowInsetsListener((view, insets) -> {
+            android.graphics.Insets safe = insets.getInsets(android.view.WindowInsets.Type.systemBars()
+                    | android.view.WindowInsets.Type.displayCutout() | android.view.WindowInsets.Type.ime());
+            view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+            return insets;
+        });
+        root.requestApplyInsets();
+    }
+
     private void setupVisualSettings() {
         SharedPreferences prefs = getSharedPreferences(PREFS_VISUAL, MODE_PRIVATE);
         int brightness = prefs.getInt(PREF_BACKGROUND_BRIGHTNESS, 92);
         int panelAlpha = prefs.getInt(PREF_PANEL_TRANSPARENCY, 100);
-        TextView backgroundImageStatus = findViewById(R.id.backgroundImageStatus);
-        String savedBackground = prefs.getString(PREF_BACKGROUND_IMAGE_URI, null);
-        if (savedBackground != null && !applyBackgroundImage(Uri.parse(savedBackground))) {
-            prefs.edit().remove(PREF_BACKGROUND_IMAGE_URI).apply();
-            backgroundImageStatus.setText(R.string.background_image_default_status);
-        } else {
-            backgroundImageStatus.setText(savedBackground == null
-                    ? R.string.background_image_default_status
-                    : R.string.background_image_selected_status);
-        }
-        findViewById(R.id.backgroundImageChooseButton).setOnClickListener(view -> chooseBackgroundImage());
-        findViewById(R.id.backgroundImageResetButton).setOnClickListener(view -> {
-            prefs.edit().remove(PREF_BACKGROUND_IMAGE_URI).apply();
-            View root = findViewById(R.id.appRoot);
-            root.setBackgroundResource(R.drawable.bg_anime_cyberpunk);
-            if (landscapeDeck != null) {
-                landscapeDeck.setBackgroundResource(R.drawable.bg_anime_cyberpunk);
-            }
-            backgroundImageStatus.setText(R.string.background_image_default_status);
-            applyVisualSettings(backgroundBrightnessSeek.getProgress(), panelTransparencySeek.getProgress());
+        wallpaper = findViewById(R.id.customWallpaper);
+        String modeKey = isLandscapeOrientation() ? "fit_landscape" : "fit_portrait";
+        android.widget.RadioGroup mode = findViewById(R.id.wallpaperMode);
+        boolean fit = prefs.getBoolean(modeKey, false);
+        mode.check(fit ? R.id.wallpaperFit : R.id.wallpaperFill);
+        wallpaper.setScaleType(fit ? ImageView.ScaleType.FIT_CENTER : ImageView.ScaleType.CENTER_CROP);
+        mode.setOnCheckedChangeListener((group, id) -> {
+            boolean useFit = id == R.id.wallpaperFit;
+            prefs.edit().putBoolean(modeKey, useFit).apply();
+            wallpaper.setScaleType(useFit ? ImageView.ScaleType.FIT_CENTER : ImageView.ScaleType.CENTER_CROP);
         });
+        findViewById(R.id.backgroundImageChooseButton).setOnClickListener(view ->
+                new AlertDialog.Builder(this).setTitle("Görsel nerede kullanılsın?")
+                        .setItems(new String[]{"İki yönde de", "Yalnız dikey", "Yalnız yatay"},
+                                (dialog, which) -> chooseBackgroundImage(BACKGROUND_IMAGE_REQUEST + which))
+                        .show());
+        findViewById(R.id.backgroundImageResetButton).setOnClickListener(view -> {
+            String key = isLandscapeOrientation() ? LANDSCAPE_URI : PORTRAIT_URI;
+            prefs.edit().remove(prefs.contains(key) ? key : PREF_BACKGROUND_IMAGE_URI).apply();
+            showSavedWallpaper();
+        });
+        showSavedWallpaper();
         if (backgroundBrightnessSeek != null) {
             backgroundBrightnessSeek.setProgress(brightness);
             backgroundBrightnessSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -390,53 +408,111 @@ public class MainActivity extends Activity {
         applyVisualSettings(brightness, panelAlpha);
     }
 
-    private void chooseBackgroundImage() {
+    private void chooseBackgroundImage(int requestCode) {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("image/*");
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         try {
-            startActivityForResult(intent, BACKGROUND_IMAGE_REQUEST);
+            startActivityForResult(intent, requestCode);
         } catch (ActivityNotFoundException exception) {
             setActionStatus(getString(R.string.background_picker_unavailable));
         }
     }
 
-    private boolean applyBackgroundImage(Uri uri) {
-        View root = findViewById(R.id.appRoot);
-        if (root == null || uri == null) return false;
-        try {
-            BitmapFactory.Options bounds = new BitmapFactory.Options();
-            bounds.inJustDecodeBounds = true;
-            try (java.io.InputStream input = getContentResolver().openInputStream(uri)) {
-                if (input == null) return false;
-                BitmapFactory.decodeStream(input, null, bounds);
-            }
-            int targetWidth = Math.max(1, getResources().getDisplayMetrics().widthPixels);
-            int targetHeight = Math.max(1, getResources().getDisplayMetrics().heightPixels);
-            int sampleSize = 1;
-            while (bounds.outWidth / (sampleSize * 2) >= targetWidth
-                    && bounds.outHeight / (sampleSize * 2) >= targetHeight) {
-                sampleSize *= 2;
-            }
-            BitmapFactory.Options options = new BitmapFactory.Options();
-            options.inSampleSize = sampleSize;
-            options.inPreferredConfig = Bitmap.Config.RGB_565;
-            Bitmap bitmap;
-            try (java.io.InputStream input = getContentResolver().openInputStream(uri)) {
-                if (input == null) return false;
-                bitmap = BitmapFactory.decodeStream(input, null, options);
-            }
-            if (bitmap == null) return false;
-            root.setBackground(new BitmapDrawable(getResources(), bitmap));
-            if (landscapeDeck != null) {
-                landscapeDeck.setBackground(new BitmapDrawable(getResources(), bitmap));
-            }
-            applyVisualSettings(backgroundBrightnessSeek.getProgress(), panelTransparencySeek.getProgress());
-            return true;
-        } catch (Exception exception) {
-            return false;
+    private void showSavedWallpaper() {
+        SharedPreferences prefs = getSharedPreferences(PREFS_VISUAL, MODE_PRIVATE);
+        String key = isLandscapeOrientation() ? LANDSCAPE_URI : PORTRAIT_URI;
+        String saved = prefs.getString(key, prefs.getString(PREF_BACKGROUND_IMAGE_URI, null));
+        wallpaperGeneration++;
+        wallpaper.setImageDrawable(null);
+        updateWallpaperControls(false);
+        if (saved != null) loadWallpaper(Uri.parse(saved), 0);
+    }
+
+    private void updateWallpaperControls(boolean visible) {
+        String orientation = isLandscapeOrientation() ? "Yatay" : "Dikey";
+        ((TextView) findViewById(R.id.backgroundImageStatus)).setText(visible
+                ? orientation + " görünüm · Doldur kenarları kırpar, Sığdır tüm görseli gösterir."
+                : orientation + " görünüm · Görsel seçilmedi");
+        findViewById(R.id.wallpaperMode).setVisibility(visible ? View.VISIBLE : View.GONE);
+        findViewById(R.id.backgroundImageResetButton).setVisibility(visible ? View.VISIBLE : View.GONE);
+        backgroundBrightnessSeek.setEnabled(visible);
+    }
+
+    private void loadWallpaper(Uri uri, int request) {
+        int generation = ++wallpaperGeneration;
+        int edge = Math.max(getResources().getDisplayMetrics().widthPixels,
+                getResources().getDisplayMetrics().heightPixels);
+        imageLoader.execute(() -> {
+            Bitmap decoded = null;
+            try { decoded = decodeWallpaper(uri, Math.min(2560, edge)); }
+            catch (Exception ignored) { }
+            Bitmap result = decoded;
+            runOnUiThread(() -> {
+                if (generation != wallpaperGeneration || isDestroyed()) return;
+                if (result == null) {
+                    setActionStatus(getString(R.string.background_image_load_failed));
+                    return;
+                }
+                if (request != 0) {
+                    SharedPreferences.Editor edit = getSharedPreferences(PREFS_VISUAL, MODE_PRIVATE).edit();
+                    if (request == BACKGROUND_IMAGE_REQUEST) {
+                        edit.remove(PORTRAIT_URI).remove(LANDSCAPE_URI)
+                                .putString(PREF_BACKGROUND_IMAGE_URI, uri.toString());
+                    } else {
+                        edit.putString(request == PORTRAIT_IMAGE_REQUEST ? PORTRAIT_URI : LANDSCAPE_URI,
+                                uri.toString());
+                    }
+                    edit.apply();
+                    if ((request == PORTRAIT_IMAGE_REQUEST && isLandscapeOrientation())
+                            || (request == LANDSCAPE_IMAGE_REQUEST && !isLandscapeOrientation())) {
+                        setActionStatus("Görsel diğer ekran yönü için kaydedildi");
+                        showSavedWallpaper();
+                        return;
+                    }
+                }
+                wallpaper.setImageBitmap(result);
+                updateWallpaperControls(true);
+            });
+        });
+    }
+
+    private Bitmap decodeWallpaper(Uri uri, int edge) throws Exception {
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inJustDecodeBounds = true;
+        try (java.io.InputStream input = getContentResolver().openInputStream(uri)) {
+            BitmapFactory.decodeStream(input, null, options);
         }
+        if (options.outWidth <= 0 || options.outHeight <= 0 || edge <= 0) return null;
+        int longest = Math.max(options.outWidth, options.outHeight);
+        options.inJustDecodeBounds = false;
+        options.inSampleSize = 1;
+        while (longest / options.inSampleSize > edge * 1.4
+                || (long) options.outWidth * options.outHeight / options.inSampleSize / options.inSampleSize > 5000000L) {
+            options.inSampleSize *= 2;
+        }
+        int orientation = 1;
+        try (java.io.InputStream input = getContentResolver().openInputStream(uri)) {
+            android.media.ExifInterface exif = new android.media.ExifInterface(input);
+            orientation = exif.getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1);
+        } catch (java.io.IOException ignored) { }
+        Bitmap bitmap;
+        try (java.io.InputStream input = getContentResolver().openInputStream(uri)) {
+            bitmap = BitmapFactory.decodeStream(input, null, options);
+        }
+        if (bitmap == null || orientation < 2 || orientation > 8) return bitmap;
+        Matrix matrix = new Matrix();
+        switch (orientation) {
+            case 2: matrix.setScale(-1, 1); break;
+            case 3: matrix.setRotate(180); break;
+            case 4: matrix.setScale(1, -1); break;
+            case 5: matrix.setRotate(90); matrix.postScale(-1, 1); break;
+            case 6: matrix.setRotate(90); break;
+            case 7: matrix.setRotate(-90); matrix.postScale(-1, 1); break;
+            case 8: matrix.setRotate(-90); break;
+        }
+        return Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), matrix, true);
     }
 
     // Used only on the UI thread. Parse each saved object once, not once per tile.
@@ -1067,8 +1143,7 @@ public class MainActivity extends Activity {
     private void applyVisualSettings(int brightness, int panelAlpha) {
         View root = findViewById(R.id.appRoot);
         if (root == null) return;
-        setDrawableAlpha(root.getBackground(), brightness);
-        if (landscapeDeck != null) setDrawableAlpha(landscapeDeck.getBackground(), brightness);
+        wallpaper.setImageAlpha(Math.max(0, Math.min(100, brightness)) * 255 / 100);
         applyPanelAlpha(root, panelAlpha, root, landscapeDeck);
     }
 
@@ -2696,19 +2771,21 @@ public class MainActivity extends Activity {
         nextRunning = SystemClock.elapsedRealtime() + 5000;
         pollOnce(runningPending, () -> {
             try {
-                JSONArray apps = readJsonFrom("/running-apps", orderedServerIps()).optJSONArray("apps");
-                String snapshot = String.valueOf(apps);
+                String server = preferredServerIp;
+                if (server == null) return;
+                JSONArray apps = readJsonFrom("/running-apps", new String[]{server}).optJSONArray("apps");
+                String snapshot = endpointUrl(server, "/") + apps;
                 runOnUiThread(() -> {
                     if (!resumed || !runningListVisible() || snapshot.equals(lastRunningApps)) return;
                     lastRunningApps = snapshot;
                     boolean overlay = isLandscapeDeckActive();
-                    renderDeckRunningAppsInto(overlay ? landRunningAppsList : deckRunningAppsList, apps, overlay);
+                    renderDeckRunningAppsInto(overlay ? landRunningAppsList : deckRunningAppsList, apps, overlay, server);
                 });
             } catch (Exception ignored) { }
         });
     }
 
-    private void renderDeckRunningAppsInto(LinearLayout container, org.json.JSONArray apps, boolean overlay) {
+    private void renderDeckRunningAppsInto(LinearLayout container, org.json.JSONArray apps, boolean overlay, String server) {
         if (container == null) return;
         container.removeAllViews();
         if (apps == null || apps.length() == 0) {
@@ -2743,7 +2820,7 @@ public class MainActivity extends Activity {
             Button close = new Button(this);
             close.setText(R.string.running_apps_close);
             close.setTextSize(12f);
-            close.setOnClickListener(view -> closeDeckRunningApp(name, pid));
+            close.setOnClickListener(view -> closeDeckRunningApp(name, pid, hwnd, server, close));
             row.addView(label);
             row.addView(close);
             container.addView(row);
@@ -2766,28 +2843,30 @@ public class MainActivity extends Activity {
         });
     }
 
-    private void closeDeckRunningApp(String name, long pid) {
-        if (pid <= 0) {
-            setActionStatus("Geçersiz süreç");
+    private void closeDeckRunningApp(String name, long pid, long hwnd, String server, Button button) {
+        if (pid <= 0 || hwnd == 0 || !server.equals(preferredServerIp)) {
+            setActionStatus("Pencere listesi değişti. Tekrar dene.");
+            refreshDeckRunningApps();
             return;
         }
-        setActionStatus(name + " kapatılıyor");
+        button.setEnabled(false);
         actionExecutor.execute(() -> {
             try {
-                sendJson("/close-pid/" + pid, "POST", new JSONObject());
-                runOnUiThread(() -> {
-                    setActionStatus(name + " kapatıldı");
-                    refreshDeckRunningApps();
-                });
+                JSONObject target = new JSONObject().put("pid", pid).put("hwnd", hwnd);
+                // Send only to the PC that supplied the window. Never retry on a different host.
+                sendJsonTo("/close-window", "POST", target, new String[]{server});
+                setActionStatus(name + " için kapatma isteği gönderildi");
             } catch (Exception exception) {
-                String message = exception.getMessage() == null ? "" : exception.getMessage();
+                String message = "PC bağlantısını ve Bridge sürümünü kontrol et";
                 try {
-                    message = new JSONObject(message).optString("error", message);
-                } catch (Exception ignored) {
-                }
-                if (message.isEmpty()) message = "Kapatılamadı";
-                final String status = name + ": " + message;
-                runOnUiThread(() -> setActionStatus(status));
+                    message = new JSONObject(exception.getMessage()).optString("error", message);
+                } catch (Exception ignored) { }
+                setActionStatus(name + " — " + message);
+            } finally {
+                uiHandler.postDelayed(() -> {
+                    button.setEnabled(true);
+                    if (!isDestroyed()) refreshDeckRunningApps();
+                }, 350);
             }
         });
     }
@@ -2805,21 +2884,14 @@ public class MainActivity extends Activity {
             return;
         }
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == BACKGROUND_IMAGE_REQUEST) {
+        if (requestCode >= BACKGROUND_IMAGE_REQUEST && requestCode <= LANDSCAPE_IMAGE_REQUEST) {
             if (resultCode == RESULT_OK && data != null && data.getData() != null) {
                 Uri uri = data.getData();
                 try {
                     getContentResolver().takePersistableUriPermission(
                             uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 } catch (SecurityException ignored) { }
-                if (applyBackgroundImage(uri)) {
-                    getSharedPreferences(PREFS_VISUAL, MODE_PRIVATE).edit()
-                            .putString(PREF_BACKGROUND_IMAGE_URI, uri.toString()).apply();
-                    ((TextView) findViewById(R.id.backgroundImageStatus))
-                            .setText(R.string.background_image_selected_status);
-                } else {
-                    setActionStatus(getString(R.string.background_image_load_failed));
-                }
+                loadWallpaper(uri, requestCode);
             }
         }
     }
@@ -2975,6 +3047,8 @@ public class MainActivity extends Activity {
         polls.shutdownNow();
         executor.shutdownNow();
         mouseExecutor.shutdownNow();
+        wallpaperGeneration++;
+        imageLoader.shutdownNow();
         deckIcons.close();
         actionExecutor.shutdownNow();
         super.onDestroy();

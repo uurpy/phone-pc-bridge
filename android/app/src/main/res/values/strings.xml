@@ -219,7 +219,7 @@
     <string name="second_screen_status_connecting">Yayın bağlanıyor…</string>
     <string name="second_screen_status_inactive">Sürücü aktif değil</string>
     <string name="second_screen_hint">Dokunarak tıklayabilirsin. Windows Ayarları → Ekran → Genişlet.</string>
-    <string name="background_image_default_status">Varsayılan arka plan</string>
+    <string name="background_image_default_status">Görsel seçilmedi</string>
     <string name="background_image_selected_status">Telefondan seçilen görsel</string>
     <string name="background_picker_unavailable">Telefonda görsel seçici açılamadı.</string>
     <string name="background_image_load_failed">Bu görsel açılamadı. Başka bir resim seç.</string>

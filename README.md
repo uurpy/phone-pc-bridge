@@ -20,6 +20,14 @@ Hazır dosyaları [Releases](../../releases/latest) sayfasından indirin:
 
 Uygulama varsayılan olarak `%APPDATA%`, `%LOCALAPPDATA%` ve `%USERPROFILE%` ortam değişkenlerini kullanan gömülü bir yapılandırma ile çalışır. İsterseniz `phone-pc-bridge.exe` yanına kendi `actions.json` dosyanızı koyup kısayolları veya **PC Uyandır** (`wake`) için kendi MAC adresinizi tanımlayabilirsiniz.
 
+## Pencereler ve görünüm
+
+Açık uygulamalar listesindeki **Kapat** düğmesi seçilen pencereye Windows’un normal kapatma isteğini gönderir. Uygulama kaydetmeyi sorabilir veya sistem tepsisine küçülebilir.
+
+**Görünüm ayarları** içinden kendi görselinizi seçin. İki ekran yönünde aynı görseli veya her yön için ayrı bir görsel kullanabilirsiniz. Doldur kenarlardan kırpar, Sığdır tüm görseli gösterir. Görsel seçmediğinizde düz koyu zemin kullanılır.
+
+Bu sürümü yalnızca güvendiğiniz yerel ağda kullanın. Sunucu erişim belirteci tanımlanmadığında yerel ağdan gelen kontrol isteklerini kimlik doğrulamadan kabul eder. Bağlantı HTTP kullanır. Kontrol portunu internete açmayın.
+
 ## Kaynaktan Derleme
 
 ### PC (Rust)
@@ -35,5 +43,7 @@ cargo build --release
 
 ```powershell
 cd android
-.\gradlew.bat assembleDebug
+.\gradlew.bat assembleRelease
 ```
+
+Küçültülmüş APK `app/build/outputs/apk/release/app-release.apk` konumunda oluşur. Güncelleme uyumluluğu için mevcut yerel debug imza anahtarı kullanılır. Farklı anahtarla derlenen APK, kurulu sürümün üzerine yüklenemez.

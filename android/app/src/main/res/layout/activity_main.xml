@@ -3,7 +3,14 @@
     android:id="@+id/appRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_anime_cyberpunk">
+    android:background="@color/deck_background">
+
+    <ImageView
+        android:id="@+id/customWallpaper"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="centerCrop" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -1143,7 +1150,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="3dp"
-                            android:text="Varsayılan arka plan"
+                            android:text="@string/background_image_default_status"
                             android:textColor="@color/deck_text"
                             android:textSize="12sp" />
 
@@ -1159,7 +1166,7 @@
                                 android:layout_width="0dp"
                                 android:layout_height="46dp"
                                 android:layout_weight="1"
-                                android:text="Telefondan seç" />
+                                android:text="Görsel ekle" />
 
                             <Button
                                 android:id="@+id/backgroundImageResetButton"
@@ -1168,8 +1175,29 @@
                                 android:layout_height="46dp"
                                 android:layout_marginStart="8dp"
                                 android:layout_weight="1"
-                                android:text="Arka planı sıfırla" />
+                                android:text="Görseli kaldır" />
                         </LinearLayout>
+
+                        <RadioGroup
+                            android:id="@+id/wallpaperMode"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal">
+                            <RadioButton
+                                android:id="@+id/wallpaperFill"
+                                android:layout_width="0dp"
+                                android:layout_weight="1"
+                                android:layout_height="48dp"
+                                android:text="Doldur"
+                                android:textColor="@color/deck_text" />
+                            <RadioButton
+                                android:id="@+id/wallpaperFit"
+                                android:layout_width="0dp"
+                                android:layout_weight="1"
+                                android:layout_height="48dp"
+                                android:text="Sığdır"
+                                android:textColor="@color/deck_text" />
+                        </RadioGroup>
 
                         <TextView
                             android:layout_width="match_parent"

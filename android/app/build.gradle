@@ -4,14 +4,24 @@ plugins {
 
 android {
     namespace 'com.ugur.phonepclauncher'
-    compileSdk 35
+    compileSdk 36
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            // Keep the existing signing identity for in-place upgrades.
+            signingConfig signingConfigs.debug
+        }
+    }
 
     defaultConfig {
         applicationId "com.ugur.phonepcbridge"
         minSdk 26
-        targetSdk 29
-        versionCode 6
-        versionName "1.3.0"
+        targetSdk 36
+        versionCode 7
+        versionName "1.3.1"
     }
 }
 

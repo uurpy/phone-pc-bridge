@@ -156,6 +156,7 @@ extern "system" {
     fn GetForegroundWindow() -> Hwnd;
     fn GetWindowTextLengthW(hwnd: Hwnd) -> i32;
     fn GetWindowTextW(hwnd: Hwnd, text: *mut u16, len: i32) -> i32;
+    fn PostMessageW(hwnd: Hwnd, msg: u32, wparam: usize, lparam: isize) -> i32;
     fn IsWindowVisible(hwnd: Hwnd) -> i32;
     fn IsWindow(hwnd: Hwnd) -> i32;
     fn IsIconic(hwnd: Hwnd) -> i32;
@@ -1560,28 +1561,66 @@ fn close_app(name: &str) -> ActionResult {
     }
 }
 
-fn close_pid(raw: &str) -> ActionResult {
-    let pid: u32 = raw.trim().parse().map_err(|_| (400, "geçersiz PID".to_string()))?;
-    let output = silent_command("tasklist")
-        .args(["/FO", "CSV", "/NH", "/FI", &format!("PID eq {pid}")])
-        .output()
-        .map_err(|e| (500, format!("Süreç sorgulanamadı: {e}")))?;
-    let text = String::from_utf8_lossy(&output.stdout);
-    let process = text.lines().find_map(|line| {
-        let parts: Vec<&str> = line.split("\",\"").collect();
-        if parts.len() >= 2 && parts[1].trim_matches('"').parse::<u32>().ok() == Some(pid) {
-            Some(parts[0].trim_matches('"').to_ascii_lowercase())
-        } else { None }
-    }).ok_or_else(|| (404, "süreç bulunamadı".to_string()))?;
-    if !CLOSE_ALLOWLIST.iter().any(|(_, allowed)| allowed.to_ascii_lowercase() == process) {
-        return Err((400, "Bu uygulamayı kapatma izni yok".into()));
+fn listed_window(list: &Value, pid: u32, expected: Option<u64>) -> Option<u64> {
+    if pid == 0 || pid == std::process::id() { return None; }
+    list.get("apps")?.as_array()?.iter().find_map(|app| {
+        let hwnd = app.get("hwnd")?.as_u64()?;
+        let owner = app.get("pid")?.as_u64()?;
+        (owner == u64::from(pid) && hwnd != 0 && expected.is_none_or(|id| id == hwnd))
+            .then_some(hwnd)
+    })
+}
+
+fn close_window(pid: u32, expected: Option<u64>) -> ActionResult {
+    const WM_CLOSE: u32 = 0x0010;
+    let address = listed_window(&running_apps(), pid, expected)
+        .ok_or_else(|| (404, "Pencere artık listede yok".to_string()))?;
+    let hwnd = address as Hwnd;
+    let mut owner = 0;
+    unsafe {
+        GetWindowThreadProcessId(hwnd, &mut owner);
+        if owner != pid || IsWindowVisible(hwnd) == 0 {
+            return Err((404, "Pencere değişti, listeyi yenile".into()));
+        }
+        // Same request as clicking X. The app can still prompt to save changes.
+        if PostMessageW(hwnd, WM_CLOSE, 0, 0) == 0 {
+            let error = std::io::Error::last_os_error();
+            return Err((500, format!("Windows kapatma isteğini iletemedi ({error})")));
+        }
     }
-    let output = silent_command("taskkill").args(["/PID", &pid.to_string(), "/F"]).output()
-        .map_err(|e| (500, format!("Kapatma komutu başlatılamadı: {e}")))?;
-    if output.status.success() {
-        Ok((200, json!({"status":"closed","pid":pid,"process":process})))
-    } else {
-        Err((500, format!("Uygulama kapatılamadı: {}", String::from_utf8_lossy(&output.stdout).trim().chars().take(200).collect::<String>())))
+    Ok((200, json!({"status":"close_requested","pid":pid,"hwnd":address})))
+}
+
+fn close_selected_window(body: &Value) -> ActionResult {
+    let pid = body["pid"].as_u64().and_then(|p| u32::try_from(p).ok()).filter(|p| *p > 0);
+    let hwnd = body["hwnd"].as_u64().filter(|h| *h > 0);
+    match (pid, hwnd) {
+        (Some(pid), Some(hwnd)) => close_window(pid, Some(hwnd)),
+        _ => Err((400, "Geçersiz pencere bilgisi".into())),
+    }
+}
+
+#[cfg(test)]
+mod close_tests {
+    use super::*;
+
+    #[test]
+    fn close_only_targets_the_listed_window_and_owner() {
+        let pid = std::process::id() + 1;
+        let list = json!({"apps":[{"pid":pid,"hwnd":42},{"pid":std::process::id(),"hwnd":43}]});
+        assert_eq!(listed_window(&list, pid, Some(42)), Some(42));
+        assert_eq!(listed_window(&list, pid, None), Some(42));
+        assert_eq!(listed_window(&list, pid, Some(43)), None);
+        assert_eq!(listed_window(&list, pid + 1, Some(42)), None);
+        assert_eq!(listed_window(&list, std::process::id(), Some(43)), None);
+    }
+
+    #[test]
+    fn invalid_targets_do_not_fall_back_to_pid() {
+        for body in [json!({"pid":1}), json!({"pid":1,"hwnd":0}), json!({"pid":-1,"hwnd":42}),
+                     json!({"pid":4294967296u64,"hwnd":42})] {
+            assert_eq!(close_selected_window(&body).unwrap_err().0, 400);
+        }
     }
 }
 
@@ -1944,6 +1983,7 @@ fn running_apps() -> Value {
     const IGNORE: &[&str] = &["textinputhost.exe", "shellexperiencehost.exe", "searchhost.exe",
         "startmenuexperiencehost.exe", "runtimebroker.exe", "dwm.exe", "sihost.exe", "ctfmon.exe"];
     for (hwnd, pid, title, area) in context.windows {
+        if pid == std::process::id() || pid == 0 { continue; }
         let process = pid_names.entry(pid).or_insert_with(||
             window_process_name(pid).unwrap_or_else(|| format!("PID {pid}"))
         ).clone();
@@ -2131,8 +2171,16 @@ fn handle(request: &Request) -> (u16, Value) {
                 Err((status, error)) => (status, json!({ "error": error })),
             }
         }
+        ("POST", "/close-window") => {
+            match close_selected_window(&body_json(request)) {
+                Ok(response) => response,
+                Err((status, error)) => (status, json!({ "error": error })),
+            }
+        }
+        // Older Android clients only send a PID. Resolve it against the same visible list.
         _ if request.method == "POST" && path.starts_with("/close-pid/") => {
-            match close_pid(&path["/close-pid/".len()..]) {
+            let pid = path["/close-pid/".len()..].parse::<u32>().unwrap_or(0);
+            match close_window(pid, None) {
                 Ok((status, payload)) => (status, payload),
                 Err((status, error)) => (status, json!({ "error": error })),
             }
