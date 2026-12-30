@@ -118,7 +118,7 @@
     <string name="discord_mute">Mikrofon aç/kapat</string>
     <string name="discord_deafen">Sesi aç/kapat</string>
     <string name="section_apps">UYGULAMALAR</string>
-    <string name="section_one_touch">Tek dokunuş</string>
+    <string name="section_one_touch">Basılı tut ve sürükle</string>
     <string name="app_steam">Steam</string>
     <string name="app_spotify">Spotify</string>
     <string name="app_browser">Tarayıcı</string>

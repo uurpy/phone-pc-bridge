@@ -71,7 +71,6 @@ import java.util.Set;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import android.graphics.Bitmap;
@@ -178,6 +177,7 @@ public class MainActivity extends Activity {
     private Button deckEditToggleButton;
     private boolean deckEditMode;
     private LinearLayout appScrollContent;
+    private static final int SHORTCUT_COLUMNS = 5;
     private final ArrayList<String> addedAppActions = new ArrayList<>();
     private static final String PREF_ADDED_APP_ACTIONS = "added_app_actions";
     private static final String PREF_ADDED_APP_NAMES = "added_app_names";
@@ -200,7 +200,27 @@ public class MainActivity extends Activity {
     private EditText keyboardInput;
     private int currentPage = PAGE_DECK;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
-    private final ScheduledExecutorService statusScheduler = Executors.newScheduledThreadPool(1);
+    private final ExecutorService polls = Executors.newFixedThreadPool(2);
+    private final AtomicBoolean statusPending = new AtomicBoolean();
+    private final AtomicBoolean volumePending = new AtomicBoolean();
+    private final AtomicBoolean obsPending = new AtomicBoolean();
+    private final AtomicBoolean runningPending = new AtomicBoolean();
+    private boolean resumed;
+    private String lastRunningApps;
+    private int lastConnectionLabel;
+    private long nextStatus, nextVolume, nextObs, nextRunning;
+    private final Runnable pollTick = new Runnable() {
+        @Override public void run() {
+            if (!resumed) return;
+            long now = SystemClock.elapsedRealtime();
+            if (now >= nextStatus) {
+                nextStatus = now + 3000;
+                pollOnce(statusPending, MainActivity.this::requestStatus);
+            }
+            pollVisiblePage(now);
+            uiHandler.postDelayed(this, 1000);
+        }
+    };
     // Fare trafiği durum sorgularından ayrı kuyrukta gider; gecikme birikmez.
     private final ExecutorService mouseExecutor = Executors.newSingleThreadExecutor();
     // Kullanıcı eylemleri (düğmeler, ses, OBS) durum yoklamalarının arkasında beklemez.
@@ -295,7 +315,6 @@ public class MainActivity extends Activity {
         findViewById(R.id.key23).setOnClickListener(view -> launch("volume_mute"));
         deckRunningAppsList = findViewById(R.id.deckRunningAppsList);
         findViewById(R.id.deckRunningAppsRefresh).setOnClickListener(view -> refreshDeckRunningApps());
-        refreshDeckRunningApps();
         findViewById(R.id.discordMute).setOnClickListener(view -> launch("discord_mute"));
         findViewById(R.id.discordDeafen).setOnClickListener(view -> launch("discord_deafen"));
         findViewById(R.id.mouseClickLeft).setOnClickListener(view -> mouseClick("left"));
@@ -318,10 +337,7 @@ public class MainActivity extends Activity {
         bindVolumeControl(outputVolume, outputVolumeText, "output");
         bindVolumeControl(inputVolume, inputVolumeText, "input");
 
-        checkStatus();
-        startStatusPolling();
-        refreshObsScenes();
-        executor.execute(this::requestVolume);
+        refreshAddedAppNames();
     }
 
     private void setupVisualSettings() {
@@ -423,7 +439,19 @@ public class MainActivity extends Activity {
         }
     }
 
+    // Used only on the UI thread. Parse each saved object once, not once per tile.
+    private JSONObject shortcutNames;
+    private JSONObject shortcutLinks;
+
+    private JSONObject readShortcutData(String key) {
+        try {
+            return new JSONObject(getSharedPreferences(PREFS_VISUAL, MODE_PRIVATE).getString(key, "{}"));
+        } catch (org.json.JSONException ignored) { return new JSONObject(); }
+    }
+
     private void setupAppSection() {
+        shortcutNames = readShortcutData(PREF_ADDED_APP_NAMES);
+        shortcutLinks = readShortcutData(PREF_CUSTOM_LINKS);
         boolean landscape = hasLandscapeDeck && isLandscapeOrientation();
         LinearLayout group = landscape ? landscapeDeck.findViewById(R.id.landAppsGroup)
                 : findViewById(R.id.portraitAddedAppsContainer);
@@ -447,11 +475,8 @@ public class MainActivity extends Activity {
         }
         String saved = getSharedPreferences(PREFS_VISUAL, MODE_PRIVATE)
                 .getString(PREF_ADDED_APP_ACTIONS, "");
-        for (String item : saved.split(",")) {
-            if (!item.trim().isEmpty()) addedAppActions.add(item.trim());
-        }
+        addedAppActions.addAll(ShortcutOrder.restore(saved));
         for (String action : addedAppActions) appendAddedApp(action);
-        refreshAddedAppNames();
     }
 
     private void appendAddedApp(String action) {
@@ -507,15 +532,89 @@ public class MainActivity extends Activity {
             }
         });
         tile.setOnLongClickListener(view -> {
-            new AlertDialog.Builder(this)
-                    .setTitle("Deck’ten kaldır")
-                    .setMessage(labelForAction(action) + " öğesini deck’ten kaldırmak istiyor musun?")
-                    .setNegativeButton("Vazgeç", null)
-                    .setPositiveButton("Kaldır", (dialog, which) -> removeAddedApp(action))
-                    .show();
+            if (addedAppActions.size() == 1) {
+                showShortcutOptions(action);
+                return true;
+            }
+            ClipData clip = ClipData.newPlainText("shortcut", action);
+            boolean started = view.startDragAndDrop(clip, new View.DragShadowBuilder(view), view, 0);
+            if (!started) showShortcutOptions(action);
             return true;
         });
+        tile.setOnDragListener((view, event) -> {
+            if (!(event.getLocalState() instanceof View)) return false;
+            View source = (View) event.getLocalState();
+            switch (event.getAction()) {
+                case DragEvent.ACTION_DRAG_STARTED:
+                    return addedAppActions.contains(source.getTag());
+                case DragEvent.ACTION_DRAG_ENTERED:
+                    if (view != source) view.setAlpha(0.55f);
+                    return true;
+                case DragEvent.ACTION_DRAG_EXITED:
+                case DragEvent.ACTION_DRAG_ENDED:
+                    view.setAlpha(1f);
+                    return true;
+                case DragEvent.ACTION_DROP:
+                    view.setAlpha(1f);
+                    String from = (String) source.getTag();
+                    if (source == view) view.post(() -> showShortcutOptions(from));
+                    else view.post(() -> moveShortcut(from, addedAppActions.indexOf(action)));
+                    return true;
+                default: return true;
+            }
+        });
         deckIcons.bind(icon, action.startsWith("link:") ? customLinkUrl(action) : action);
+    }
+
+    private void showShortcutOptions(String action) {
+        int index = addedAppActions.indexOf(action);
+        if (index < 0 || isFinishing() || isDestroyed()) return;
+        AlertDialog.Builder dialog = new AlertDialog.Builder(this)
+                .setTitle(labelForAction(action))
+                .setNegativeButton("Vazgeç", null)
+                .setNeutralButton("Kaldır", (d, which) -> new AlertDialog.Builder(this)
+                        .setMessage("Bu kısayol Deck’ten kaldırılsın mı?")
+                        .setNegativeButton("Vazgeç", null)
+                        .setPositiveButton("Kaldır", (confirm, button) -> removeAddedApp(action))
+                        .show());
+        if (addedAppActions.size() > 1) {
+            String[] positions = new String[addedAppActions.size()];
+            for (int i = 0; i < positions.length; i++) {
+                positions[i] = (i + 1) + ". " + labelForAction(addedAppActions.get(i));
+            }
+            dialog.setTitle("Yeni sırayı seç")
+                    .setSingleChoiceItems(positions, index, (d, to) -> {
+                        d.dismiss();
+                        moveShortcut(action, to);
+                    });
+        }
+        dialog.show();
+    }
+
+    private void moveShortcut(String action, int to) {
+        if (!ShortcutOrder.move(addedAppActions, action, to)) return;
+        getSharedPreferences(PREFS_VISUAL, MODE_PRIVATE).edit()
+                .putString(PREF_ADDED_APP_ACTIONS, String.join(",", addedAppActions)).apply();
+        layoutShortcuts();
+    }
+
+    // Keep the existing views, decoded icons and click handlers when changing rows.
+    private void layoutShortcuts() {
+        Map<String, View> tiles = new HashMap<>();
+        for (int i = 0; i < appScrollContent.getChildCount(); i++) {
+            ViewGroup row = (ViewGroup) appScrollContent.getChildAt(i);
+            for (int k = 0; k < row.getChildCount(); k++) {
+                View tile = row.getChildAt(k);
+                tiles.put((String) tile.getTag(), tile);
+            }
+            row.removeAllViews();
+        }
+        appScrollContent.removeAllViews();
+        LinearLayout row = null;
+        for (String id : addedAppActions) {
+            if (row == null || row.getChildCount() == SHORTCUT_COLUMNS) row = newDynamicAppRow();
+            row.addView(tiles.get(id));
+        }
     }
 
     private final DeckIcons deckIcons = new DeckIcons((server, path) -> {
@@ -553,14 +652,8 @@ public class MainActivity extends Activity {
     }
 
     private String customLinkUrl(String action) {
-        try {
-            JSONObject links = new JSONObject(getSharedPreferences(PREFS_VISUAL, MODE_PRIVATE)
-                    .getString(PREF_CUSTOM_LINKS, "{}"));
-            JSONObject item = links.optJSONObject(action);
-            return item == null ? "" : item.optString("url", "");
-        } catch (Exception ignored) {
-            return "";
-        }
+        JSONObject item = shortcutLinks.optJSONObject(action);
+        return item == null ? "" : item.optString("url", "");
     }
 
     private void openCustomLinkDialog() {
@@ -606,12 +699,12 @@ public class MainActivity extends Activity {
                     String id = "link:" + System.currentTimeMillis();
                     SharedPreferences prefs = getSharedPreferences(PREFS_VISUAL, MODE_PRIVATE);
                     try {
-                        JSONObject links = new JSONObject(prefs.getString(PREF_CUSTOM_LINKS, "{}"));
+                        JSONObject links = shortcutLinks;
                         JSONObject entry = new JSONObject();
                         entry.put("name", name);
                         entry.put("url", url);
                         links.put(id, entry);
-                        JSONObject names = new JSONObject(prefs.getString(PREF_ADDED_APP_NAMES, "{}"));
+                        JSONObject names = shortcutNames;
                         names.put(id, name);
                         addedAppActions.add(id);
                         prefs.edit()
@@ -651,7 +744,7 @@ public class MainActivity extends Activity {
         for (int i = appScrollContent.getChildCount() - 1; i >= 0; i--) {
             View child = appScrollContent.getChildAt(i);
             if (child instanceof LinearLayout && "dynamic-app-row".equals(child.getTag())
-                    && ((LinearLayout) child).getChildCount() < 5) {
+                    && ((LinearLayout) child).getChildCount() < SHORTCUT_COLUMNS) {
                 return (LinearLayout) child;
             }
         }
@@ -670,7 +763,8 @@ public class MainActivity extends Activity {
 
     private void openAppPicker() {
         setActionStatus("PC uygulamaları yükleniyor");
-        actionExecutor.execute(() -> {
+        Set<String> existing = new HashSet<>(addedAppActions);
+        executor.execute(() -> {
             try {
                 JSONArray apps = readJson("/apps").optJSONArray("apps");
                 ArrayList<String> actions = new ArrayList<>();
@@ -682,11 +776,12 @@ public class MainActivity extends Activity {
                     String name = app.optString("name", "");
                     String group = app.optString("group", "");
                     String action = "installed:" + id;
-                    if (id.isEmpty() || name.isEmpty() || addedAppActions.contains(action)) continue;
+                    if (id.isEmpty() || name.isEmpty() || existing.contains(action)) continue;
                     actions.add(action);
                     labels.add(group.isEmpty() ? name : name + " · " + group);
                 }
                 runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
                     if (labels.isEmpty()) { setActionStatus("PC uygulama listesi bulunamadı"); return; }
                     LinearLayout box = new LinearLayout(this);
                     box.setOrientation(LinearLayout.VERTICAL);
@@ -731,10 +826,11 @@ public class MainActivity extends Activity {
                     listView.setOnItemClickListener((parent, view, position, id) -> {
                         String action = filteredActions.get(position);
                         String name = filteredLabels.get(position).split(" · ", 2)[0];
+                        if (addedAppActions.contains(action)) { pickerDialog.dismiss(); return; }
                         addedAppActions.add(action);
                         SharedPreferences prefs = getSharedPreferences(PREFS_VISUAL, MODE_PRIVATE);
                         try {
-                            JSONObject names = new JSONObject(prefs.getString(PREF_ADDED_APP_NAMES, "{}"));
+                            JSONObject names = shortcutNames;
                             names.put(action, name);
                             prefs.edit().putString(PREF_ADDED_APP_NAMES, names.toString())
                                     .putString(PREF_ADDED_APP_ACTIONS, String.join(",", addedAppActions)).apply();
@@ -774,11 +870,8 @@ public class MainActivity extends Activity {
 
     private String labelForAction(String action) {
         if (action.startsWith("installed:") || action.startsWith("link:")) {
-            try {
-                String name = new JSONObject(getSharedPreferences(PREFS_VISUAL, MODE_PRIVATE)
-                        .getString(PREF_ADDED_APP_NAMES, "{}")).optString(action, "");
-                if (!name.isEmpty()) return name;
-            } catch (Exception ignored) { }
+            String name = shortcutNames.optString(action, "");
+            if (!name.isEmpty()) return name;
             return action.startsWith("link:") ? "Link" : action.substring("installed:".length());
         }
         for (int i = 0; i < ADDABLE_APP_ACTIONS.length; i++) {
@@ -788,38 +881,36 @@ public class MainActivity extends Activity {
     }
 
     private void refreshAddedAppNames() {
-        if (addedAppActions.stream().noneMatch(a -> a.startsWith("installed:"))) return;
-        actionExecutor.execute(() -> {
+        // The picker already saves labels. Only migrate shortcuts missing a label.
+        Set<String> missing = new HashSet<>();
+        SharedPreferences prefs = getSharedPreferences(PREFS_VISUAL, MODE_PRIVATE);
+        for (String id : addedAppActions) {
+            if (id.startsWith("installed:") && shortcutNames.optString(id).isEmpty()) missing.add(id);
+        }
+        if (missing.isEmpty()) return;
+        executor.execute(() -> {
             try {
-                JSONArray apps = readJson("/apps").optJSONArray("apps");
-                if (apps == null) return;
-                JSONObject names = new JSONObject(getSharedPreferences(PREFS_VISUAL, MODE_PRIVATE)
-                        .getString(PREF_ADDED_APP_NAMES, "{}"));
+                JSONArray apps = readJson("/apps").getJSONArray("apps");
+                Map<String, String> labels = new HashMap<>();
                 for (int i = 0; i < apps.length(); i++) {
-                    JSONObject app = apps.optJSONObject(i);
-                    if (app == null) continue;
-                    String key = "installed:" + app.optString("id", "");
-                    if (addedAppActions.contains(key)) names.put(key, app.optString("name", key));
+                    JSONObject app = apps.getJSONObject(i);
+                    String key = "installed:" + app.optString("id");
+                    if (missing.contains(key)) labels.put(key, app.optString("name"));
                 }
-                getSharedPreferences(PREFS_VISUAL, MODE_PRIVATE).edit()
-                        .putString(PREF_ADDED_APP_NAMES, names.toString()).apply();
                 runOnUiThread(() -> {
-                    for (int r = 0; r < appScrollContent.getChildCount(); r++) {
-                        View row = appScrollContent.getChildAt(r);
-                        if (!(row instanceof ViewGroup)) continue;
-                        for (int i = 0; i < ((ViewGroup) row).getChildCount(); i++) {
-                            View child = ((ViewGroup) row).getChildAt(i);
-                            if (child.getTag() instanceof String) {
-                                String tag = (String) child.getTag();
-                                if (tag.startsWith("installed:") || tag.startsWith("link:")) {
-                                    String label = labelForAction(tag);
-                                    child.setContentDescription(label);
-                                    TextView caption = child.findViewWithTag("tile-label");
-                                    if (caption != null) caption.setText(label);
-                                }
-                            }
+                    if (isDestroyed()) return;
+                    try {
+                        JSONObject names = shortcutNames;
+                        for (Map.Entry<String, String> item : labels.entrySet()) {
+                            View tile = appScrollContent.findViewWithTag(item.getKey());
+                            if (tile == null) continue;
+                            names.put(item.getKey(), item.getValue());
+                            tile.setContentDescription(item.getValue());
+                            TextView caption = tile.findViewWithTag("tile-label");
+                            if (caption != null) caption.setText(item.getValue());
                         }
-                    }
+                        prefs.edit().putString(PREF_ADDED_APP_NAMES, names.toString()).apply();
+                    } catch (org.json.JSONException ignored) { }
                 });
             } catch (Exception ignored) { }
         });
@@ -827,31 +918,15 @@ public class MainActivity extends Activity {
 
     private void removeAddedApp(String action) {
         addedAppActions.remove(action);
-        if (appScrollContent != null) {
-            for (int r = appScrollContent.getChildCount() - 1; r >= 0; r--) {
-                View row = appScrollContent.getChildAt(r);
-                if (!(row instanceof ViewGroup)) continue;
-                for (int i = ((ViewGroup) row).getChildCount() - 1; i >= 0; i--) {
-                    View child = ((ViewGroup) row).getChildAt(i);
-                    if (action.equals(child.getTag())) ((ViewGroup) row).removeViewAt(i);
-                }
-                if (((ViewGroup) row).getChildCount() == 0) appScrollContent.removeViewAt(r);
-            }
-        }
+        layoutShortcuts();
         SharedPreferences prefs = getSharedPreferences(PREFS_VISUAL, MODE_PRIVATE);
         SharedPreferences.Editor editor = prefs.edit()
                 .putString(PREF_ADDED_APP_ACTIONS, String.join(",", addedAppActions));
-        try {
-            JSONObject names = new JSONObject(prefs.getString(PREF_ADDED_APP_NAMES, "{}"));
-            names.remove(action);
-            editor.putString(PREF_ADDED_APP_NAMES, names.toString());
-        } catch (org.json.JSONException ignored) { }
+        shortcutNames.remove(action);
+        editor.putString(PREF_ADDED_APP_NAMES, shortcutNames.toString());
         if (action.startsWith("link:")) {
-            try {
-                JSONObject links = new JSONObject(prefs.getString(PREF_CUSTOM_LINKS, "{}"));
-                links.remove(action);
-                editor.putString(PREF_CUSTOM_LINKS, links.toString());
-            } catch (Exception ignored) { }
+            shortcutLinks.remove(action);
+            editor.putString(PREF_CUSTOM_LINKS, shortcutLinks.toString());
         }
         editor.apply();
     }
@@ -875,7 +950,7 @@ public class MainActivity extends Activity {
             });
             tile.setOnDragListener((view, event) -> {
                 switch (event.getAction()) {
-                    case DragEvent.ACTION_DRAG_STARTED: return deckEditMode && event.getClipDescription() != null;
+                    case DragEvent.ACTION_DRAG_STARTED: return deckEditMode && event.getLocalState() == null && event.getClipDescription() != null;
                     case DragEvent.ACTION_DRAG_ENTERED: view.setAlpha(0.55f); return true;
                     case DragEvent.ACTION_DRAG_EXITED: view.setAlpha(1f); return true;
                     case DragEvent.ACTION_DROP:
@@ -1205,11 +1280,9 @@ public class MainActivity extends Activity {
             rootScroll.post(() -> rootScroll.scrollTo(0, 0));
         }
         syncClockTicker();
-        if (page == PAGE_DECK) {
-            refreshDeckRunningApps();
-        } else {
-            hideLandRunningApps();
-        }
+        if (page != PAGE_DECK) hideLandRunningApps();
+        nextRunning = nextVolume = nextObs = 0;
+        if (resumed) pollVisiblePage(SystemClock.elapsedRealtime());
     }
 
     private void updateBottomNavItem(int containerId, int iconId, int labelId, boolean active) {
@@ -1735,6 +1808,8 @@ public class MainActivity extends Activity {
         }
         runOnUiThread(() -> {
             deckIcons.connected(serverIp, endpointPortFor(serverIp));
+            if (lastConnectionLabel == labelResource) return;
+            lastConnectionLabel = labelResource;
             statusText.setText(labelResource);
             statusText.setTextColor(getColor(R.color.deck_mint));
             statusText.setBackgroundResource(R.drawable.bg_connection_chip);
@@ -1748,6 +1823,7 @@ public class MainActivity extends Activity {
 
     private void setDisconnected() {
         runOnUiThread(() -> {
+            lastConnectionLabel = 0;
             statusText.setText(R.string.connection_offline);
             statusText.setTextColor(getColor(R.color.deck_danger));
             statusText.setBackgroundResource(R.drawable.bg_connection_offline);
@@ -1870,18 +1946,34 @@ public class MainActivity extends Activity {
 
     private void checkStatus() {
         setActionStatus(getString(R.string.connection_checking));
-        actionExecutor.execute(() -> request("/health", false, ""));
+        executor.execute(() -> request("/health", false, ""));
     }
 
-    private void startStatusPolling() {
-        statusScheduler.scheduleWithFixedDelay(
-                () -> executor.execute(this::requestStatus), 0, 3, TimeUnit.SECONDS);
-        statusScheduler.scheduleWithFixedDelay(
-                () -> executor.execute(this::requestVolume), 4, 10, TimeUnit.SECONDS);
-        statusScheduler.scheduleWithFixedDelay(
-                () -> executor.execute(this::requestObsScenes), 6, 20, TimeUnit.SECONDS);
-        statusScheduler.scheduleWithFixedDelay(
-                () -> executor.execute(this::refreshDeckRunningApps), 2, 5, TimeUnit.SECONDS);
+    private void pollOnce(AtomicBoolean pending, Runnable task) {
+        if (!resumed || !pending.compareAndSet(false, true)) return;
+        polls.execute(() -> {
+            try { task.run(); }
+            finally { pending.set(false); }
+        });
+    }
+
+    private boolean runningListVisible() {
+        return currentPage == PAGE_DECK && (!isLandscapeDeckActive()
+                || (landRunningAppsPanel != null && landRunningAppsPanel.getVisibility() == View.VISIBLE));
+    }
+
+    private void pollVisiblePage(long now) {
+        if (preferredServerIp == null && pairedServerIp == null) return;
+        if (runningListVisible() && now >= nextRunning) refreshDeckRunningApps();
+        if (currentPage != PAGE_MEDIA) return;
+        if (now >= nextVolume) {
+            nextVolume = now + 10000;
+            pollOnce(volumePending, this::requestVolume);
+        }
+        if (now >= nextObs) {
+            nextObs = now + 20000;
+            pollOnce(obsPending, this::requestObsScenes);
+        }
     }
 
     private void requestStatus() {
@@ -1925,7 +2017,7 @@ public class MainActivity extends Activity {
     }
 
     private void drainMouseMoves() {
-        while (true) {
+        while (!mouseExecutor.isShutdown()) {
             int dx;
             int dy;
             synchronized (mouseLock) {
@@ -1942,9 +2034,13 @@ public class MainActivity extends Activity {
             try {
                 payload.put("dx", dx);
                 payload.put("dy", dy);
-                sendMouseJson("/mouse/move", payload);
+                sendMouseJsonTo("/mouse/move", payload, orderedServerIps());
             } catch (Exception ignored) {
-                // Düşen kare bir sonraki birikime devredilir; hata yazısı basma.
+                synchronized (mouseLock) {
+                    mousePendingDx = mousePendingDy = 0;
+                    mouseSenderActive = false;
+                }
+                return;
             }
         }
     }
@@ -2596,15 +2692,19 @@ public class MainActivity extends Activity {
     }
 
     private void refreshDeckRunningApps() {
-        executor.execute(() -> {
+        if (!resumed || !runningListVisible()) return;
+        nextRunning = SystemClock.elapsedRealtime() + 5000;
+        pollOnce(runningPending, () -> {
             try {
-                org.json.JSONArray apps = readJson("/running-apps").optJSONArray("apps");
+                JSONArray apps = readJsonFrom("/running-apps", orderedServerIps()).optJSONArray("apps");
+                String snapshot = String.valueOf(apps);
                 runOnUiThread(() -> {
-                    renderDeckRunningAppsInto(deckRunningAppsList, apps, false);
-                    renderDeckRunningAppsInto(landRunningAppsList, apps, true);
+                    if (!resumed || !runningListVisible() || snapshot.equals(lastRunningApps)) return;
+                    lastRunningApps = snapshot;
+                    boolean overlay = isLandscapeDeckActive();
+                    renderDeckRunningAppsInto(overlay ? landRunningAppsList : deckRunningAppsList, apps, overlay);
                 });
-            } catch (Exception ignored) {
-            }
+            } catch (Exception ignored) { }
         });
     }
 
@@ -2726,7 +2826,7 @@ public class MainActivity extends Activity {
 
     private void refreshObsScenes() {
         obsStateText.setText(R.string.obs_waiting);
-        actionExecutor.execute(this::requestObsScenes);
+        pollOnce(obsPending, this::requestObsScenes);
     }
 
     private void requestObsScenes() {
@@ -2833,6 +2933,10 @@ public class MainActivity extends Activity {
                 java.io.InputStream stream = code >= 200 && code < 300
                         ? connection.getInputStream() : connection.getErrorStream();
                 readBody(stream);
+                if (isLaunch && code >= 400 && code != 401 && code != 403) {
+                    setActionStatus(getString(R.string.action_failed, label));
+                    return true; // An explicit rejection is not a network failure. Do not replay the action.
+                }
                 if (code >= 200 && code < 300) {
                     setConnection(serverIp);
                     setActionStatus(isLaunch
@@ -2850,11 +2954,16 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        resumed = true;
+        nextStatus = nextRunning = nextVolume = nextObs = 0;
+        pollTick.run();
         syncClockTicker();
     }
 
     @Override
     protected void onPause() {
+        resumed = false;
+        uiHandler.removeCallbacks(pollTick);
         uiHandler.removeCallbacks(clockTicker);
         super.onPause();
     }
@@ -2863,7 +2972,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         uiHandler.removeCallbacks(clockTicker);
         uiHandler.removeCallbacks(hideActionToast);
-        statusScheduler.shutdownNow();
+        polls.shutdownNow();
         executor.shutdownNow();
         mouseExecutor.shutdownNow();
         deckIcons.close();

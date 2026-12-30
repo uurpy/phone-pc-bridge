@@ -175,6 +175,9 @@ extern "system" {
 
 #[link(name = "kernel32")]
 extern "system" {
+    fn OpenProcess(access: u32, inherit: i32, pid: u32) -> *mut c_void;
+    fn QueryFullProcessImageNameW(handle: *mut c_void, flags: u32, path: *mut u16, len: *mut u32) -> i32;
+    fn CloseHandle(handle: *mut c_void) -> i32;
     fn GetSystemTimes(idle: *mut FileTime, kernel: *mut FileTime, user: *mut FileTime) -> i32;
     fn GlobalMemoryStatusEx(status: *mut MemoryStatusEx) -> i32;
 }
@@ -394,21 +397,12 @@ fn cpu_percent_between(prev: (u64, u64, u64), now: (u64, u64, u64)) -> f64 {
     (value * 10.0).round() / 10.0
 }
 
+static CPU_SAMPLE: Mutex<Option<(u64, u64, u64)>> = Mutex::new(None);
+
 fn get_cpu_percent() -> f64 {
-    static PREVIOUS: Mutex<Option<(u64, u64, u64)>> = Mutex::new(None);
+    let mut previous = CPU_SAMPLE.lock().unwrap();
     let now = cpu_times();
-    let mut guard = PREVIOUS.lock().unwrap();
-    if let Some(previous) = *guard {
-        *guard = Some(now);
-        cpu_percent_between(previous, now)
-    } else {
-        *guard = Some(now);
-        std::thread::sleep(Duration::from_millis(120));
-        let later = cpu_times();
-        let value = cpu_percent_between(now, later);
-        *guard = Some(later);
-        value
-    }
+    previous.replace(now).map(|start| cpu_percent_between(start, now)).unwrap_or(0.0)
 }
 
 fn round1(value: f64) -> f64 {
@@ -1666,6 +1660,29 @@ fn game_icon(id: &str) -> Result<Vec<u8>, String> {
 }
 
 fn installed_app_icon(id: &str) -> Result<Vec<u8>, String> {
+    use std::collections::VecDeque;
+    use std::time::Instant;
+    type Icons = VecDeque<(String, Instant, Vec<u8>)>;
+    static CACHE: OnceLock<Mutex<Icons>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(VecDeque::new()));
+    if let Ok(icons) = cache.lock() {
+        if let Some((_, _, data)) = icons.iter().rev().find(|(key, at, _)|
+            key == id && at.elapsed() < Duration::from_secs(300)) {
+            return Ok(data.clone());
+        }
+    }
+    // Never hold the lock during disk access or nested tile lookups.
+    let data = load_app_icon(id)?;
+    if data.len() <= 65536 {
+        if let Ok(mut icons) = cache.lock() {
+            if icons.len() >= 128 { icons.pop_front(); }
+            icons.push_back((id.to_owned(), Instant::now(), data.clone()));
+        }
+    }
+    Ok(data)
+}
+
+fn load_app_icon(id: &str) -> Result<Vec<u8>, String> {
     if let Some(action) = id.strip_prefix("tile:") { return tile_icon(action); }
     if let Some(game) = id.strip_prefix("steam:") { return game_icon(game); }
     if id.len() != 16 || !id.bytes().all(|byte| byte.is_ascii_hexdigit()) { return Err("invalid app id".into()); }
@@ -1880,18 +1897,23 @@ fn friendly_process_name(process: &str) -> String {
 #[repr(C)]
 struct Rect { left: i32, top: i32, right: i32, bottom: i32 }
 
+fn window_process_name(pid: u32) -> Option<String> {
+    const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;
+    let mut path = [0u16; 1024];
+    let mut len = path.len() as u32;
+    unsafe {
+        let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if handle.is_null() { return None; }
+        let ok = QueryFullProcessImageNameW(handle, 0, path.as_mut_ptr(), &mut len);
+        CloseHandle(handle);
+        if ok == 0 { return None; }
+    }
+    let full = String::from_utf16_lossy(&path[..len as usize]);
+    Some(Path::new(&full).file_name()?.to_string_lossy().into_owned())
+}
+
 fn running_apps() -> Value {
     let mut pid_names = std::collections::HashMap::<u32, String>::new();
-    if let Ok(output) = silent_command("tasklist").args(["/FO", "CSV", "/NH"]).output() {
-        for line in String::from_utf8_lossy(&output.stdout).lines() {
-            let parts: Vec<&str> = line.split("\",\"").collect();
-            if parts.len() >= 2 {
-                let name = parts[0].trim_matches('"').to_string();
-                let pid = parts[1].trim_matches('"').parse::<u32>().unwrap_or(0);
-                if pid > 0 { pid_names.insert(pid, name); }
-            }
-        }
-    }
     struct Context { windows: Vec<(Hwnd, u32, String, i64)> }
     extern "system" fn collect(hwnd: Hwnd, lparam: isize) -> i32 {
         unsafe {
@@ -1922,7 +1944,9 @@ fn running_apps() -> Value {
     const IGNORE: &[&str] = &["textinputhost.exe", "shellexperiencehost.exe", "searchhost.exe",
         "startmenuexperiencehost.exe", "runtimebroker.exe", "dwm.exe", "sihost.exe", "ctfmon.exe"];
     for (hwnd, pid, title, area) in context.windows {
-        let process = pid_names.get(&pid).cloned().unwrap_or_else(|| format!("PID {pid}"));
+        let process = pid_names.entry(pid).or_insert_with(||
+            window_process_name(pid).unwrap_or_else(|| format!("PID {pid}"))
+        ).clone();
         if IGNORE.contains(&process.to_ascii_lowercase().as_str()) { continue; }
         let name = friendly_process_name(&process);
         let entry = json!({ "name": name, "process": process, "pid": pid, "hwnd": hwnd as i64, "title": title });
@@ -2362,6 +2386,8 @@ fn discovery_loop(port: u16, discovery_port: u16) {
 }
 
 fn main() {
+    // Prime the first CPU sample without blocking the first status request.
+    CPU_SAMPLE.lock().unwrap().replace(cpu_times());
     // T3 Code and other Electron hosts may inject this flag into child
     // processes. Leaving it set makes Electron apps such as Antigravity run
     // in Node mode and exit without opening their UI when launched by us.
