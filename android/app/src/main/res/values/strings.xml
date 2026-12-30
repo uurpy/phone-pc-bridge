@@ -147,13 +147,11 @@
     <string name="app_wallpaper_engine">Wallpaper</string>
     <string name="app_obsidian">Obsidian</string>
     <string name="app_github">GitHub</string>
-    <string name="app_sloyce">Sloyce</string>
-    <string name="app_animecix_name">Animecix</string>
     <string name="section_pc_connection">GÜÇ VE SİSTEM</string>
     <string name="section_system_actions">Hızlı işlem</string>
     <string name="section_pc_pairing">Bağlantı ve Eşleştirme</string>
     <string name="pairing_hint">PC’deki /pair QR kodunu okut, aynı ağdaki açık uygulamayı bul ya da IP:port yaz.</string>
-    <string name="pairing_endpoint_hint">192.168.1.100:8765</string>
+    <string name="pairing_endpoint_hint">Bilgisayarın IP adresi ve portu</string>
     <string name="pairing_save">Eşleştir</string>
     <string name="pairing_discover">Ağda bul</string>
     <string name="pairing_scan_qr">QR Tara</string>
@@ -197,11 +195,9 @@
     <string name="action_wallpaper_engine">Wallpaper Engine</string>
     <string name="action_obsidian">Obsidian</string>
     <string name="action_github">GitHub</string>
-    <string name="action_sloyce">Sloyce</string>
     <string name="action_pc_shutdown">PC kapatma</string>
     <string name="action_pc_wake">PC uyandırma</string>
     <string name="action_t3_code">T3 Code</string>
-    <string name="action_animecix">Animecix</string>
     <string name="action_volume_down">Ses azaltma</string>
     <string name="action_seek_back">Geri sarma</string>
     <string name="action_play_pause">Oynat / duraklat</string>

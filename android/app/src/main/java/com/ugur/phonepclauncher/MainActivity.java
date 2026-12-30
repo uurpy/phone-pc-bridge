@@ -1009,6 +1009,11 @@ public class MainActivity extends Activity {
         SharedPreferences prefs = getSharedPreferences(PREFS_VISUAL, MODE_PRIVATE);
         SharedPreferences.Editor editor = prefs.edit()
                 .putString(PREF_ADDED_APP_ACTIONS, String.join(",", addedAppActions));
+        try {
+            JSONObject names = new JSONObject(prefs.getString(PREF_ADDED_APP_NAMES, "{}"));
+            names.remove(action);
+            editor.putString(PREF_ADDED_APP_NAMES, names.toString());
+        } catch (org.json.JSONException ignored) { }
         if (action.startsWith("link:")) {
             try {
                 JSONObject links = new JSONObject(prefs.getString(PREF_CUSTOM_LINKS, "{}"));
@@ -2633,11 +2638,9 @@ public class MainActivity extends Activity {
             case "wallpaper_engine": return getString(R.string.action_wallpaper_engine);
             case "obsidian": return getString(R.string.action_obsidian);
             case "github": return getString(R.string.action_github);
-            case "sloyce": return getString(R.string.action_sloyce);
             case "shutdown": return getString(R.string.action_pc_shutdown);
             case "wake": return getString(R.string.action_pc_wake);
             case "t3code": return getString(R.string.action_t3_code);
-            case "animecix": return getString(R.string.action_animecix);
             case "volume_down": return getString(R.string.action_volume_down);
             case "seek_back": return getString(R.string.action_seek_back);
             case "play_pause": return getString(R.string.action_play_pause);
