@@ -13,9 +13,15 @@ Windows PC ile Android telefon arasında doğrudan yerel ağ köprüsü kuran uz
 
 **v1.3.1 veya daha eski bir sürümden geçiyorsanız** eski PC uygulamasını sistem tepsisinden tamamen kapatın. [Son sürümden](https://github.com/uurpy/phone-pc-bridge/releases/latest) iki dosyayı da indirin ve yeniden eşleştirin. Eski sürüm arka planda çalışırsa eski bağlantı açık kalır.
 
-1. Windows 10/11 bilgisayarda **phone-pc-bridge.exe** dosyasını çalıştırın. Güvenlik duvarı sorarsa yalnızca güvenilir özel ağda izin verin. Varsayılan bağlantı TCP 8765, ağda bulma UDP 8766 kullanır.
+1. Windows 10/11 bilgisayarda **phone-pc-bridge.exe** dosyasını çalıştırın. İlk açılışta ağ izni istenirse **Evet** seçin ve Windows PowerShell için yönetici onayı verin.
 2. Android 8.0 ve üzeri telefona **phone-pc-bridge.apk** dosyasını kurun. Telefon ve PC aynı yerel ağda olmalı.
 3. PC’de **Yeni QR** düğmesine basın. Telefonda uygulamanın içinden **QR Tara** seçeneğini açın ve kamera izni verin. Birden fazla ağ varsa PC’de **Sonraki Ağ IP** ile telefona bağlı ağı seçin.
+
+### Windows ağ izni
+
+PC sürümü 1.4.1 ile birlikte Bridge açılırken mevcut izinleri kontrol eder. İzin eksikse veya Windows daha önce uygulamayı engellediyse Bridge onayınızı ister. Onay verirseniz yalnızca bu dosyaya, özel ağdaki yerel cihazlar için izin verir. Varsayılan bağlantı TCP 8765, ağda bulma UDP 8766 kullanır. Güvenlik duvarı açık kalır. Onayı reddederseniz uygulamayı yeniden açarak tekrar deneyebilirsiniz.
+
+Dosyanın adı, konumu veya portu değişirse tekrar onay gerekebilir. Güncelleme sırasında eski uygulamayı tepsiden kapatıp aynı dosyanın üzerine kaydedin. Genel ağlar otomatik olarak özel ağa çevrilmez. İş veya okul bilgisayarındaki yönetici kısıtlamaları için ağ yöneticinize danışın.
 
 ### Erişim ve güvenlik
 

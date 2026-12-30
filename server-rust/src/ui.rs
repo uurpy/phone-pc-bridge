@@ -361,6 +361,13 @@ unsafe extern "system" fn wnd_proc(
     }
 }
 
+pub fn confirm_network(message: &str) -> bool {
+    let msg = to_wide_null(message);
+    unsafe {
+        MessageBoxW(None, windows::core::PCWSTR(msg.as_ptr()), w!("Phone PC Bridge"), MB_YESNO) == IDYES
+    }
+}
+
 pub fn show_error(title: &str, message: &str) {
     let title_w = to_wide_null(title);
     let msg_w = to_wide_null(message);

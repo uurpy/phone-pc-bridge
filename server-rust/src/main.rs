@@ -9,6 +9,7 @@
 // UDP keşif: PHONE_PC_BRIDGE_DISCOVER -> JSON yanıt (bkz. discovery_loop)
 // OBS uçları (/obs/scenes, /obs/scene/<ad>) obs.rs üzerinden WebSocket v5 ile konuşur.
 
+mod firewall;
 mod security;
 mod obs;
 mod steam;
@@ -2276,32 +2277,32 @@ fn main() {
     let config = load_config();
     let host = str_field(&config, "host");
     let host = if host.is_empty() { "0.0.0.0" } else { host };
-    let mut port = configured_port(&config);
-    let listener = match TcpListener::bind((host, port)) {
-        Ok(l) => l,
-        Err(_) => {
-            let mut bound = None;
-            for candidate in (port + 1)..=(port + 20) {
-                if let Ok(l) = TcpListener::bind((host, candidate)) {
-                    port = candidate;
-                    bound = Some(l);
-                    break;
-                }
-            }
-            match bound {
-                Some(l) => l,
-                None => {
-                    ui::show_error("Phone PC Bridge", &format!("Port {port} ve yedek portlar açılamadı."));
-                    return;
-                }
-            }
-        }
+    let first = configured_port(&config);
+    // Reserve the actual port before asking for permission. Windows prompts at listen().
+    let reserve = |port| -> std::io::Result<_> {
+        use std::net::ToSocketAddrs;
+        let addr = (host, port).to_socket_addrs()?.find(|a| a.is_ipv4())
+            .ok_or(std::io::ErrorKind::AddrNotAvailable)?;
+        let socket = socket2::Socket::new(socket2::Domain::IPV4, socket2::Type::STREAM, None)?;
+        socket.bind(&addr.into())?;
+        let port = socket.local_addr()?.as_socket().unwrap().port();
+        Ok((socket, port))
+    };
+    let Some((socket, port)) = (first..=first.saturating_add(20)).find_map(|p| reserve(p).ok()) else {
+        ui::show_error("Phone PC Bridge", &format!("Port {first} ve yedek portlar açılamadı."));
+        return;
     };
     let discovery_port = configured_discovery_port(&config, port);
     let Ok(identity) = security::Security::load() else {
         ui::show_error("Phone PC Bridge", "Bridge zaten açık olabilir. Sistem tepsisini kontrol et. Güvenli kimlik açılamadığı için yeni sunucu başlatılmadı.");
         return;
     };
+    if !host.starts_with("127.") && !firewall::ensure(port, discovery_port) { return; }
+    if socket.listen(128).is_err() {
+        ui::show_error("Phone PC Bridge", "Bağlantı başlatılamadı.");
+        return;
+    }
+    let listener = TcpListener::from(socket);
     if SECURITY.set(identity).is_err() { return; }
     let addrs = local_ipv4_addresses();
     std::thread::spawn(media_status_loop);
