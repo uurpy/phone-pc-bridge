@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="1000dp"
+    android:height="600dp"
+    android:viewportWidth="1000"
+    android:viewportHeight="600">
+    <!-- distant neon moon -->
+    <path android:fillColor="#35D9825B" android:pathData="M760,78a72,72 0,1 0,1 0z" />
+    <path android:fillColor="#0C0B0A" android:pathData="M788,48a72,72 0,1 0,1 0z" />
+
+    <!-- low-contrast skyline -->
+    <path android:fillColor="#B818151A" android:pathData="M0,470h72v-92h48v58h48v-136h58v92h42v-62h64v140h50v-112h44v62h74v-128h54v96h54v-54h62v136h48v-82h70v138H0z" />
+    <path android:fillColor="#60D9825B" android:pathData="M0,468h100v-2h55v2h70v-2h65v2h80v-2h70v2h80v-2h80v2h90v-2h80v2h130v8H0z" />
+    <path android:fillColor="#528FBF9F" android:pathData="M126,411h5v28h-5zM205,350h5v34h-5zM354,414h5v25h-5zM520,369h5v42h-5zM742,394h5v28h-5z" />
+
+    <!-- original anime-inspired character silhouette, kept deliberately subdued -->
+    <path android:fillColor="#D91A1715" android:pathData="M150,520c5,-72 14,-113 43,-143c-23,-26 -21,-74 8,-103c29,-29 81,-29 112,0c29,28 31,77 7,103c30,31 39,73 45,143z" />
+    <path android:fillColor="#D9825B" android:fillAlpha="0.52" android:pathData="M185,289c8,-44 38,-68 72,-68c40,0 68,27 73,69c-18,-20 -40,-29 -67,-27c-30,2 -51,14 -78,26z" />
+    <path android:fillColor="#E8B39A" android:fillAlpha="0.34" android:pathData="M204,286c0,-31 22,-55 54,-55c34,0 55,24 55,55c0,35 -19,60 -55,60c-34,0 -54,-25 -54,-60z" />
+    <path android:fillColor="#0C0B0A" android:pathData="M220,281h13v8h-13zM277,281h13v8h-13z" />
+    <path android:fillColor="#D9825B" android:fillAlpha="0.42" android:pathData="M235,329c14,9 30,9 45,0c-5,24 -40,24 -45,0z" />
+    <path android:fillColor="#8FBF9F" android:fillAlpha="0.30" android:pathData="M219,365c24,14 51,14 76,0l31,155h-140z" />
+    <path android:fillColor="#D9825B" android:fillAlpha="0.28" android:pathData="M208,377h98l-18,16h-80z" />
+
+    <!-- foreground scanline accents -->
+    <path android:fillColor="#408FBF9F" android:pathData="M0,534h1000v2H0zM0,558h1000v1H0zM0,582h1000v2H0z" />
+</vector>

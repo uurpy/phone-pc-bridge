@@ -1,0 +1,27 @@
+[package]
+name = "phone-pc-bridge-server"
+version = "1.0.0"
+edition = "2021"
+
+[[bin]]
+name = "phone-pc-bridge-rust"
+path = "src/main.rs"
+
+[dependencies]
+base64 = "0.22"
+qrcode = { version = "0.14", default-features = false }
+serde_json = "1"
+windows = { version = "0.62.2", features = [
+    "Media_Control",
+    "Foundation",
+    "Foundation_Collections",
+    "Win32_System_WinRT",
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Shell",
+    "Win32_System_LibraryLoader",
+] }
+
+[profile.release]
+opt-level = 3

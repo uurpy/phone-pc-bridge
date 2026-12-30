@@ -1,0 +1,150 @@
+{
+  "host": "0.0.0.0",
+  "port": 8765,
+  "actions": {
+    "tlauncher": {
+      "kind": "executable",
+      "target": "%APPDATA%\\.minecraft\\TLauncher.exe",
+      "args": []
+    },
+    "obs": {
+      "kind": "executable",
+      "target": "C:\\Program Files\\obs-studio\\bin\\64bit\\obs64.exe",
+      "args": []
+    },
+    "firefox": {
+      "kind": "executable",
+      "target": "C:\\Program Files\\Mozilla Firefox\\firefox.exe",
+      "args": []
+    },
+    "screenshot": {
+      "kind": "screenshot",
+      "target": "%USERPROFILE%\\Desktop\\Screenshots"
+    },
+    "terminal": {
+      "kind": "executable",
+      "target": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+      "args": []
+    },
+    "vscode": {
+      "kind": "executable",
+      "target": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe",
+      "args": []
+    },
+    "t3code": {
+      "kind": "executable",
+      "target": "%LOCALAPPDATA%\\Programs\\t3code\\T3 Code (Beta).exe",
+      "args": []
+    },
+    "discord": {
+      "kind": "executable",
+      "target": "%LOCALAPPDATA%\\Discord\\Discord.exe",
+      "args": []
+    },
+    "youtube_music": {
+      "kind": "executable",
+      "target": "C:\\Program Files\\Mozilla Firefox\\firefox.exe",
+      "args": ["https://music.youtube.com"]
+    },
+    "youtube": {
+      "kind": "executable",
+      "target": "C:\\Program Files\\Mozilla Firefox\\firefox.exe",
+      "args": ["https://www.youtube.com"]
+    },
+    "wallpaper_engine": {
+      "kind": "executable",
+      "target": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\wallpaper_engine\\wallpaper64.exe",
+      "args": []
+    },
+    "obsidian": {
+      "kind": "executable",
+      "target": "%LOCALAPPDATA%\\Programs\\Obsidian\\Obsidian.exe",
+      "args": []
+    },
+    "github": {
+      "kind": "executable",
+      "target": "C:\\Program Files\\Mozilla Firefox\\firefox.exe",
+      "args": ["https://github.com"]
+    },
+    "sloyce": {
+      "kind": "executable",
+      "target": "C:\\Program Files\\Mozilla Firefox\\firefox.exe",
+      "args": ["https://sloyce.com"]
+    },
+    "shutdown": {
+      "kind": "shutdown",
+      "target": "shutdown",
+      "args": ["/s", "/t", "10"]
+    },
+    "wake": {
+      "kind": "wake",
+      "target": "",
+      "args": ["255.255.255.255"]
+    },
+    "animecix": {
+      "kind": "executable",
+      "target": "%LOCALAPPDATA%\\AnimeciX\\AnimeciX.exe",
+      "args": []
+    },
+    "volume_down": {
+      "kind": "media_key",
+      "target": "VOLUME_DOWN",
+      "args": []
+    },
+    "volume_up": {
+      "kind": "media_key",
+      "target": "VOLUME_UP",
+      "args": []
+    },
+    "volume_mute": {
+      "kind": "media_key",
+      "target": "VOLUME_MUTE",
+      "args": []
+    },
+    "discord_mute": {
+      "kind": "hotkey",
+      "target": "CTRL+SHIFT+M",
+      "args": []
+    },
+    "discord_deafen": {
+      "kind": "hotkey",
+      "target": "CTRL+SHIFT+D",
+      "args": []
+    },
+    "play_pause": {
+      "kind": "media_key",
+      "target": "PLAY_PAUSE",
+      "args": []
+    },
+    "seek_back": {
+      "kind": "media_seek",
+      "target": "-10",
+      "args": []
+    },
+    "seek_forward": {
+      "kind": "media_seek",
+      "target": "10",
+      "args": []
+    },
+    "mouse_click_left": {
+      "kind": "mouse_click",
+      "target": "left",
+      "args": []
+    },
+    "mouse_click_right": {
+      "kind": "mouse_click",
+      "target": "right",
+      "args": []
+    },
+    "mouse_scroll_up": {
+      "kind": "mouse_scroll",
+      "target": "3",
+      "args": []
+    },
+    "mouse_scroll_down": {
+      "kind": "mouse_scroll",
+      "target": "-3",
+      "args": []
+    }
+  }
+}

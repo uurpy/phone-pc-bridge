@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="deck_background">#0C0B0A</color>
+    <color name="deck_surface">#141210</color>
+    <color name="deck_panel">#1A1715</color>
+    <color name="deck_key">#231F1C</color>
+    <color name="deck_key_pressed">#3E352F</color>
+    <color name="deck_text">#F4EFE9</color>
+    <color name="deck_muted">#A89E94</color>
+    <color name="deck_amber">#D9825B</color>
+    <color name="deck_mint">#8FBF9F</color>
+    <color name="deck_danger">#E07A70</color>
+</resources>

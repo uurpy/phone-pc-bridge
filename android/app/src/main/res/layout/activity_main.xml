@@ -1,0 +1,1549 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/appRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_anime_cyberpunk">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <!-- TOP BAR -->
+        <LinearLayout
+            android:id="@+id/topBar"
+            android:layout_width="match_parent"
+            android:layout_height="60dp"
+            android:background="@color/deck_surface"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp">
+
+            <TextView
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:background="@drawable/bg_brand_mark"
+                android:gravity="center"
+                android:text="@string/brand_mark"
+                android:textColor="@color/deck_background"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.06"
+                    android:text="@string/app_title"
+                    android:textColor="@color/deck_text"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/pageTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="@string/nav_deck"
+                    android:textColor="@color/deck_muted"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/statusText"
+                android:layout_width="wrap_content"
+                android:layout_height="32dp"
+                android:background="@drawable/bg_connection_pending"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:maxWidth="148dp"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:singleLine="true"
+                android:text="@string/connection_connecting"
+                android:textColor="@color/deck_muted"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- SCROLLABLE CONTENT AREA (Deck / Media / Control / PC) -->
+        <ScrollView
+            android:id="@+id/rootScroll"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:clipToPadding="false"
+            android:fillViewport="true"
+            android:overScrollMode="ifContentScrolls">
+
+            <LinearLayout
+                android:id="@+id/pageContent"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingStart="14dp"
+                android:paddingTop="14dp"
+                android:paddingEnd="14dp"
+                android:paddingBottom="24dp">
+
+                <!-- ============ TAB 1: DECK ============ -->
+                <LinearLayout
+                    android:id="@+id/tabDeck"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <!-- Compact Now Playing bar (Deck only) -->
+                    <LinearLayout
+                        android:id="@+id/deckNowPlaying"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_now_playing"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:padding="12dp">
+
+                        <TextView
+                            android:layout_width="40dp"
+                            android:layout_height="40dp"
+                            android:background="@drawable/bg_deck_key_accent"
+                            android:gravity="center"
+                            android:text="♫"
+                            android:textColor="@color/deck_amber"
+                            android:textSize="20sp"
+                            android:textStyle="bold" />
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="12dp"
+                            android:layout_marginEnd="8dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/deckNowPlayingTitle"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:ellipsize="end"
+                                android:maxLines="1"
+                                android:text="@string/window_waiting"
+                                android:textColor="@color/deck_text"
+                                android:textSize="14sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/deckNowPlayingSub"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:ellipsize="end"
+                                android:maxLines="1"
+                                android:text="@string/now_playing_source_waiting"
+                                android:textColor="@color/deck_muted"
+                                android:textSize="11sp" />
+
+                            <ProgressBar
+                                android:id="@+id/deckMediaProgress"
+                                style="?android:attr/progressBarStyleHorizontal"
+                                android:layout_width="match_parent"
+                                android:layout_height="3dp"
+                                android:layout_marginTop="6dp"
+                                android:max="1000"
+                                android:progress="0"
+                                android:progressBackgroundTint="#382F29"
+                                android:progressTint="@color/deck_amber"
+                                android:visibility="gone" />
+                        </LinearLayout>
+
+                        <Button
+                            android:id="@+id/deckPlayPause"
+                            style="@style/DeckKeyMediaPrimary"
+                            android:layout_width="48dp"
+                            android:layout_height="42dp"
+                            android:layout_margin="0dp"
+                            android:contentDescription="@string/media_play_pause_description"
+                            android:text="▶" />
+                    </LinearLayout>
+
+                    <!-- Quick Controls Strip -->
+                    <TextView
+                        style="@style/SectionHeading"
+                        android:layout_marginStart="4dp"
+                        android:layout_marginTop="18dp"
+                        android:layout_marginBottom="6dp"
+                        android:text="@string/section_quick" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <Button
+                            android:id="@+id/deckVolDown"
+                            style="@style/DeckKeyQuick"
+                            android:text="@string/volume_down" />
+
+                        <Button
+                            android:id="@+id/deckVolMute"
+                            style="@style/DeckKeyQuick"
+                            android:text="@string/volume_mute" />
+
+                        <Button
+                            android:id="@+id/deckVolUp"
+                            style="@style/DeckKeyQuick"
+                            android:text="@string/volume_up" />
+
+                        <Button
+                            android:id="@+id/deckShot"
+                            style="@style/DeckKeyQuick"
+                            android:background="@drawable/bg_deck_key_accent"
+                            android:text="@string/quick_screenshot"
+                            android:textColor="@color/deck_amber" />
+                    </LinearLayout>
+
+                    <!-- Primary Apps 3x2 -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="4dp"
+                        android:layout_marginTop="18dp"
+                        android:layout_marginEnd="4dp"
+                        android:layout_marginBottom="6dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            style="@style/SectionHeading"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="@string/section_apps" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/section_one_touch"
+                            android:textColor="@color/deck_muted"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+                        <Button android:id="@+id/key2" style="@style/DeckKeyGrid" android:drawableTop="@drawable/logo_obs" android:text="@string/app_obs" />
+                        <Button android:id="@+id/key8" style="@style/DeckKeyGrid" android:drawableTop="@drawable/logo_discord" android:text="@string/app_discord" />
+                        <Button android:id="@+id/key3" style="@style/DeckKeyGrid" android:drawableTop="@drawable/logo_firefox" android:text="@string/app_firefox" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+                        <Button android:id="@+id/key7" style="@style/DeckKeyGrid" android:drawableTop="@drawable/logo_vscode" android:text="@string/app_vscode" />
+                        <Button android:id="@+id/key10" style="@style/DeckKeyGrid" android:drawableTop="@drawable/logo_obsidian" android:text="@string/app_obsidian" />
+                        <Button android:id="@+id/key24" style="@style/DeckKeyGrid" android:drawableTop="@drawable/ic_youtube" android:text="@string/app_youtube" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/appGridMore"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal">
+                            <Button android:id="@+id/key9" style="@style/DeckKeyGrid" android:drawableTop="@drawable/ic_youtube" android:text="@string/app_youtube_music" />
+                            <Button android:id="@+id/key1" style="@style/DeckKeyGrid" android:drawableTop="@drawable/logo_tlauncher" android:text="@string/app_tlauncher" />
+                            <Button android:id="@+id/key6" style="@style/DeckKeyGrid" android:drawableTop="@drawable/ic_terminal" android:text="@string/app_terminal" />
+                        </LinearLayout>
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal">
+                            <Button android:id="@+id/key11" style="@style/DeckKeyGrid" android:drawableTop="@drawable/ic_github" android:text="@string/app_github" />
+                            <Button android:id="@+id/key12" style="@style/DeckKeyGrid" android:drawableTop="@drawable/ic_sloyce" android:text="@string/app_sloyce" />
+                            <Button android:id="@+id/key16" style="@style/DeckKeyGrid" android:drawableTop="@drawable/logo_animecix" android:text="@string/app_animecix_name" />
+                        </LinearLayout>
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal">
+                            <Button android:id="@+id/key25" style="@style/DeckKeyGrid" android:drawableTop="@drawable/ic_wallpaper_engine" android:text="@string/app_wallpaper_engine" />
+                            <Button android:id="@+id/key4" style="@style/DeckKeyGrid" android:drawableTop="@drawable/ic_screenshot" android:text="@string/action_screenshot" />
+                            <Button android:id="@+id/key5" style="@style/DeckKeyGrid" android:drawableTop="@drawable/ic_pc_test" android:text="@string/action_pc_status" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/portraitAddedAppsContainer"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical" />
+
+                    <Button
+                        android:id="@+id/moreAppsButton"
+                        style="@style/DeckKey"
+                        android:layout_width="match_parent"
+                        android:layout_height="46dp"
+                        android:layout_marginTop="6dp"
+                        android:text="@string/apps_all"
+                        android:textColor="@color/deck_muted" />
+
+                    <!-- Open apps section -->
+                    <LinearLayout
+                        android:id="@+id/deckRunningAppsSection"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="18dp"
+                        android:background="@drawable/bg_deck_frame"
+                        android:orientation="vertical"
+                        android:padding="12dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                style="@style/SectionHeading"
+                                android:layout_width="0dp"
+                                android:layout_weight="1"
+                                android:text="@string/section_running_apps" />
+
+                            <Button
+                                android:id="@+id/deckRunningAppsRefresh"
+                                style="@style/DeckKey"
+                                android:layout_width="wrap_content"
+                                android:layout_height="36dp"
+                                android:text="@string/refresh"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:id="@+id/deckRunningAppsList"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:orientation="vertical" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- ============ TAB 2: MEDIA, MIXER, OBS, DISCORD ============ -->
+                <LinearLayout
+                    android:id="@+id/tabMedia"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <!-- Hero Now Playing Card -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_now_playing"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/mediaArt"
+                                android:layout_width="56dp"
+                                android:layout_height="56dp"
+                                android:background="@drawable/bg_deck_key_accent"
+                                android:gravity="center"
+                                android:text="♫"
+                                android:textColor="@color/deck_amber"
+                                android:textSize="26sp"
+                                android:textStyle="bold" />
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="14dp"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    style="@style/SectionHeading"
+                                    android:text="@string/window_heading" />
+
+                                <TextView
+                                    android:id="@+id/nowPlayingText"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="4dp"
+                                    android:ellipsize="end"
+                                    android:maxLines="2"
+                                    android:text="@string/window_waiting"
+                                    android:textColor="@color/deck_text"
+                                    android:textSize="17sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/nowPlayingSourceText"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="2dp"
+                                    android:ellipsize="end"
+                                    android:maxLines="1"
+                                    android:text="@string/now_playing_source_waiting"
+                                    android:textColor="@color/deck_muted"
+                                    android:textSize="12sp" />
+                            </LinearLayout>
+                        </LinearLayout>
+
+                        <ProgressBar
+                            android:id="@+id/mediaProgress"
+                            style="?android:attr/progressBarStyleHorizontal"
+                            android:layout_width="match_parent"
+                            android:layout_height="5dp"
+                            android:layout_marginTop="14dp"
+                            android:max="1000"
+                            android:progress="0"
+                            android:progressBackgroundTint="#382F29"
+                            android:progressTint="@color/deck_amber"
+                            android:visibility="gone" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:orientation="horizontal">
+                            <TextView
+                                android:id="@+id/mediaPositionText"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="0:00"
+                                android:textColor="@color/deck_muted"
+                                android:textSize="11sp"
+                                android:visibility="gone" />
+                            <TextView
+                                android:id="@+id/mediaDurationText"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="--:--"
+                                android:textColor="@color/deck_muted"
+                                android:textSize="11sp"
+                                android:visibility="gone" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="14dp"
+                            android:orientation="horizontal">
+                            <Button
+                                android:id="@+id/key19"
+                                style="@style/DeckKeyMedia"
+                                android:layout_width="0dp"
+                                android:layout_height="48dp"
+                                android:layout_weight="1"
+                                android:text="@string/media_seek_back" />
+                            <Button
+                                android:id="@+id/key20"
+                                style="@style/DeckKeyMediaPrimary"
+                                android:layout_width="0dp"
+                                android:layout_height="48dp"
+                                android:layout_marginStart="6dp"
+                                android:layout_weight="1.2"
+                                android:contentDescription="@string/media_play_pause_description"
+                                android:text="@string/media_play_pause" />
+                            <Button
+                                android:id="@+id/key21"
+                                style="@style/DeckKeyMedia"
+                                android:layout_width="0dp"
+                                android:layout_height="48dp"
+                                android:layout_marginStart="6dp"
+                                android:layout_weight="1"
+                                android:text="@string/media_seek_forward" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:orientation="horizontal">
+                            <Button
+                                android:id="@+id/key18"
+                                style="@style/DeckKeyVolume"
+                                android:layout_width="0dp"
+                                android:layout_height="46dp"
+                                android:layout_weight="1"
+                                android:text="@string/volume_down" />
+                            <Button
+                                android:id="@+id/key23"
+                                style="@style/DeckKeyVolume"
+                                android:layout_width="0dp"
+                                android:layout_height="46dp"
+                                android:layout_weight="1"
+                                android:text="@string/volume_mute" />
+                            <Button
+                                android:id="@+id/key22"
+                                style="@style/DeckKeyVolume"
+                                android:layout_width="0dp"
+                                android:layout_height="46dp"
+                                android:layout_weight="1"
+                                android:text="@string/volume_up" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- Audio Mixer -->
+                    <LinearLayout
+                        android:id="@+id/sectionAudio"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/bg_media_panel"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <TextView
+                            style="@style/CardTitle"
+                            android:text="@string/section_audio_mixer" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:layout_width="78dp"
+                                android:layout_height="wrap_content"
+                                android:text="@string/audio_output"
+                                android:textColor="@color/deck_muted"
+                                android:textSize="13sp" />
+
+                            <SeekBar
+                                android:id="@+id/outputVolume"
+                                android:layout_width="0dp"
+                                android:layout_height="44dp"
+                                android:layout_weight="1"
+                                android:max="100"
+                                android:progressTint="@color/deck_amber"
+                                android:thumbTint="@color/deck_amber" />
+
+                            <TextView
+                                android:id="@+id/outputVolumeText"
+                                android:layout_width="46dp"
+                                android:layout_height="wrap_content"
+                                android:gravity="end"
+                                android:text="@string/volume_unknown"
+                                android:textColor="@color/deck_text"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:layout_width="78dp"
+                                android:layout_height="wrap_content"
+                                android:text="@string/audio_input"
+                                android:textColor="@color/deck_muted"
+                                android:textSize="13sp" />
+
+                            <SeekBar
+                                android:id="@+id/inputVolume"
+                                android:layout_width="0dp"
+                                android:layout_height="44dp"
+                                android:layout_weight="1"
+                                android:max="100"
+                                android:progressTint="@color/deck_mint"
+                                android:thumbTint="@color/deck_mint" />
+
+                            <TextView
+                                android:id="@+id/inputVolumeText"
+                                android:layout_width="46dp"
+                                android:layout_height="wrap_content"
+                                android:gravity="end"
+                                android:text="@string/volume_unknown"
+                                android:textColor="@color/deck_text"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="@string/audio_slider_hint"
+                            android:textColor="@color/deck_muted"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+
+                    <!-- Discord Card -->
+                    <LinearLayout
+                        android:id="@+id/sectionDiscord"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/bg_media_panel"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+                            <TextView
+                                style="@style/CardTitle"
+                                android:layout_width="0dp"
+                                android:layout_weight="1"
+                                android:text="@string/section_discord" />
+                            <Button
+                                android:id="@+id/discordLaunchButton"
+                                style="@style/DeckKey"
+                                android:layout_width="wrap_content"
+                                android:layout_height="38dp"
+                                android:text="@string/app_discord"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="@string/discord_hint"
+                            android:textColor="@color/deck_muted"
+                            android:textSize="12sp" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:orientation="horizontal">
+                            <Button
+                                android:id="@+id/discordMute"
+                                style="@style/DeckKey"
+                                android:layout_width="0dp"
+                                android:layout_height="52dp"
+                                android:layout_weight="1"
+                                android:text="@string/discord_mute" />
+                            <Button
+                                android:id="@+id/discordDeafen"
+                                style="@style/DeckKey"
+                                android:layout_width="0dp"
+                                android:layout_height="52dp"
+                                android:layout_weight="1"
+                                android:text="@string/discord_deafen" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- OBS Card -->
+                    <LinearLayout
+                        android:id="@+id/sectionObs"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/bg_media_panel"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                style="@style/CardTitle"
+                                android:layout_width="0dp"
+                                android:layout_weight="1"
+                                android:text="@string/section_obs" />
+
+                            <Button
+                                android:id="@+id/obsLaunchButton"
+                                style="@style/DeckKey"
+                                android:layout_width="wrap_content"
+                                android:layout_height="38dp"
+                                android:text="@string/app_obs"
+                                android:textSize="12sp" />
+
+                            <Button
+                                android:id="@+id/obsRefresh"
+                                style="@style/DeckKey"
+                                android:layout_width="wrap_content"
+                                android:layout_height="38dp"
+                                android:text="@string/refresh"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/obsStateText"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="@string/obs_waiting"
+                            android:textColor="@color/deck_muted"
+                            android:textSize="12sp" />
+
+                        <GridLayout
+                            android:id="@+id/obsScenesContainer"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:columnCount="2"
+                            android:useDefaultMargins="false" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- ============ TAB 3: CONTROL (Fare+Klavye) ============ -->
+                <LinearLayout
+                    android:id="@+id/tabControl"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <!-- Mouse & Keyboard -->
+                    <LinearLayout
+                        android:id="@+id/controlInputPanel"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+
+                        <LinearLayout
+                            android:id="@+id/sectionMouse"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_media_panel"
+                            android:orientation="vertical"
+                            android:padding="14dp">
+
+                            <TextView
+                                style="@style/SectionHeading"
+                                android:text="@string/section_pc_control" />
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="3dp"
+                                android:text="@string/mouse_hint"
+                                android:textColor="@color/deck_muted"
+                                android:textSize="12sp" />
+
+                            <FrameLayout
+                                android:id="@+id/mousePanel"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="10dp">
+
+                                <View
+                                    android:id="@+id/mouseTouchpad"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="180dp"
+                                    android:background="@drawable/bg_deck_key"
+                                    android:contentDescription="@string/mouse_touchpad_label" />
+
+                                <TextView
+                                    android:layout_width="match_parent"
+                                    android:layout_height="180dp"
+                                    android:gravity="center"
+                                    android:text="@string/mouse_touchpad_label"
+                                    android:textColor="@color/deck_muted"
+                                    android:textSize="13sp"
+                                    android:textStyle="bold" />
+                            </FrameLayout>
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:orientation="horizontal">
+                                <Button
+                                    android:id="@+id/mouseClickLeft"
+                                    style="@style/DeckKeyAccent"
+                                    android:layout_width="0dp"
+                                    android:layout_height="52dp"
+                                    android:layout_weight="1"
+                                    android:text="@string/mouse_left_click" />
+                                <Button
+                                    android:id="@+id/mouseClickRight"
+                                    style="@style/DeckKey"
+                                    android:layout_width="0dp"
+                                    android:layout_height="52dp"
+                                    android:layout_weight="1"
+                                    android:text="@string/mouse_right_click" />
+                            </LinearLayout>
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:orientation="horizontal">
+                                <Button
+                                    android:id="@+id/mouseScrollUp"
+                                    style="@style/DeckKeyMedia"
+                                    android:layout_width="0dp"
+                                    android:layout_height="48dp"
+                                    android:layout_weight="1"
+                                    android:text="@string/mouse_scroll_up" />
+                                <Button
+                                    android:id="@+id/mouseScrollDown"
+                                    style="@style/DeckKeyMedia"
+                                    android:layout_width="0dp"
+                                    android:layout_height="48dp"
+                                    android:layout_weight="1"
+                                    android:text="@string/mouse_scroll_down" />
+                            </LinearLayout>
+                        </LinearLayout>
+
+                        <!-- Keyboard Card (properly un-nested!) -->
+                        <LinearLayout
+                            android:id="@+id/sectionKeyboard"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:background="@drawable/bg_media_panel"
+                            android:orientation="vertical"
+                            android:padding="14dp">
+
+                            <TextView
+                                style="@style/SectionHeading"
+                                android:text="@string/section_keyboard" />
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="10dp"
+                                android:orientation="horizontal">
+
+                                <EditText
+                                    android:id="@+id/keyboardInput"
+                                    android:layout_width="0dp"
+                                    android:layout_height="48dp"
+                                    android:layout_weight="1"
+                                    android:background="@drawable/bg_deck_key"
+                                    android:hint="@string/keyboard_input_hint"
+                                    android:imeOptions="actionSend"
+                                    android:inputType="textCapSentences"
+                                    android:maxLines="2"
+                                    android:paddingStart="14dp"
+                                    android:paddingEnd="14dp"
+                                    android:textColor="@color/deck_text"
+                                    android:textColorHint="@color/deck_muted"
+                                    android:textSize="14sp" />
+
+                                <Button
+                                    android:id="@+id/keyboardSendButton"
+                                    style="@style/DeckKeyAccent"
+                                    android:layout_width="76dp"
+                                    android:layout_height="48dp"
+                                    android:layout_marginStart="6dp"
+                                    android:text="@string/keyboard_send_text" />
+                            </LinearLayout>
+
+                            <LinearLayout
+                                android:id="@+id/keyboardButtonsPanel"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:orientation="vertical">
+
+                            <GridLayout
+                                android:id="@+id/keyboardKeys"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="10dp"
+                                android:columnCount="3" />
+
+                            <TextView
+                                style="@style/SectionHeading"
+                                android:layout_marginTop="14dp"
+                                android:text="@string/keyboard_nav_heading" />
+
+                            <GridLayout
+                                android:id="@+id/keyboardNav"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:columnCount="4" />
+
+                            <TextView
+                                style="@style/SectionHeading"
+                                android:layout_marginTop="14dp"
+                                android:text="@string/keyboard_clipboard_heading" />
+
+                            <GridLayout
+                                android:id="@+id/keyboardClipboard"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:columnCount="2" />
+
+                            <TextView
+                                style="@style/SectionHeading"
+                                android:layout_marginTop="14dp"
+                                android:text="@string/keyboard_system_heading" />
+
+                            <GridLayout
+                                android:id="@+id/keyboardSystem"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:columnCount="2" />
+                            </LinearLayout>
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- ============ TAB 4: PC STATUS, POWER, PAIRING ============ -->
+                <LinearLayout
+                    android:id="@+id/tabPc"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <LinearLayout
+                        android:id="@+id/sectionSystem"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_media_panel"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <TextView
+                            style="@style/CardTitle"
+                            android:text="@string/section_system_status" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="14dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:layout_width="48dp"
+                                android:layout_height="wrap_content"
+                                android:text="@string/cpu_label"
+                                android:textColor="@color/deck_muted"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+
+                            <ProgressBar
+                                android:id="@+id/cpuProgress"
+                                style="?android:attr/progressBarStyleHorizontal"
+                                android:layout_width="0dp"
+                                android:layout_height="10dp"
+                                android:layout_weight="1"
+                                android:max="100"
+                                android:progressBackgroundTint="@color/deck_key"
+                                android:progressTint="@color/deck_amber" />
+
+                            <TextView
+                                android:id="@+id/cpuText"
+                                android:layout_width="56dp"
+                                android:layout_height="wrap_content"
+                                android:gravity="end"
+                                android:text="@string/system_waiting"
+                                android:textColor="@color/deck_text"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:layout_width="48dp"
+                                android:layout_height="wrap_content"
+                                android:text="@string/ram_label"
+                                android:textColor="@color/deck_muted"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+
+                            <ProgressBar
+                                android:id="@+id/ramProgress"
+                                style="?android:attr/progressBarStyleHorizontal"
+                                android:layout_width="0dp"
+                                android:layout_height="10dp"
+                                android:layout_weight="1"
+                                android:max="100"
+                                android:progressBackgroundTint="@color/deck_key"
+                                android:progressTint="@color/deck_mint" />
+
+                            <TextView
+                                android:id="@+id/ramText"
+                                android:layout_width="96dp"
+                                android:layout_height="wrap_content"
+                                android:gravity="end"
+                                android:text="@string/system_waiting"
+                                android:textColor="@color/deck_text"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/microphoneText"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="14dp"
+                            android:text="@string/microphone_waiting"
+                            android:textColor="@color/deck_muted"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="4dp"
+                        android:layout_marginTop="18dp"
+                        android:layout_marginEnd="4dp"
+                        android:layout_marginBottom="6dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            style="@style/SectionHeading"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:text="@string/section_pc_connection" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/section_system_actions"
+                            android:textColor="@color/deck_muted"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+
+                    <GridLayout
+                        android:id="@+id/pcActions"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:alignmentMode="alignMargins"
+                        android:columnCount="2"
+                        android:useDefaultMargins="false">
+
+                        <Button
+                            android:id="@+id/key13"
+                            style="@style/DeckKeyDanger"
+                            android:layout_width="0dp"
+                            android:layout_height="68dp"
+                            android:layout_columnWeight="1"
+                            android:text="@string/action_shutdown_compact" />
+                        <Button
+                            android:id="@+id/key14"
+                            style="@style/DeckKeyAccent"
+                            android:layout_width="0dp"
+                            android:layout_height="68dp"
+                            android:layout_columnWeight="1"
+                            android:text="@string/action_wake_compact" />
+                        <Button
+                            android:id="@+id/key15"
+                            style="@style/DeckKey"
+                            android:layout_width="0dp"
+                            android:layout_height="58dp"
+                            android:layout_columnSpan="2"
+                            android:layout_columnWeight="1"
+                            android:text="@string/app_t3_code_compact" />
+                    </GridLayout>
+
+                    <LinearLayout
+                        android:id="@+id/pairingPanel"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:background="@drawable/bg_media_panel"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <TextView
+                            style="@style/CardTitle"
+                            android:text="@string/section_pc_pairing" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="5dp"
+                            android:text="@string/pairing_hint"
+                            android:textColor="@color/deck_muted"
+                            android:textSize="12sp" />
+
+                        <EditText
+                            android:id="@+id/pcEndpointInput"
+                            android:layout_width="match_parent"
+                            android:layout_height="48dp"
+                            android:layout_marginTop="12dp"
+                            android:background="@drawable/bg_deck_key"
+                            android:hint="@string/pairing_endpoint_hint"
+                            android:imeOptions="actionDone"
+                            android:inputType="text"
+                            android:maxLines="1"
+                            android:paddingStart="14dp"
+                            android:paddingEnd="14dp"
+                            android:textColor="@color/deck_text"
+                            android:textColorHint="@color/deck_muted"
+                            android:textSize="14sp" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:orientation="horizontal">
+                            <Button
+                                android:id="@+id/pcPairSaveButton"
+                                style="@style/DeckKeyAccent"
+                                android:layout_width="0dp"
+                                android:layout_height="48dp"
+                                android:layout_weight="1"
+                                android:text="@string/pairing_save" />
+                            <Button
+                                android:id="@+id/pcDiscoverButton"
+                                style="@style/DeckKey"
+                                android:layout_width="0dp"
+                                android:layout_height="48dp"
+                                android:layout_weight="1"
+                                android:text="@string/pairing_discover" />
+                            <Button
+                                android:id="@+id/pcQrScanButton"
+                                style="@style/DeckKeyAccent"
+                                android:layout_width="0dp"
+                                android:layout_height="48dp"
+                                android:layout_weight="1"
+                                android:text="@string/pairing_scan_qr" />
+                        </LinearLayout>
+
+                        <EditText
+                            android:id="@+id/pcTokenInput"
+                            android:layout_width="match_parent"
+                            android:layout_height="48dp"
+                            android:layout_marginTop="10dp"
+                            android:background="@drawable/bg_deck_key"
+                            android:hint="@string/pairing_token_hint"
+                            android:imeOptions="actionDone"
+                            android:inputType="textPassword"
+                            android:maxLines="1"
+                            android:paddingStart="14dp"
+                            android:paddingEnd="14dp"
+                            android:textColor="@color/deck_text"
+                            android:textColorHint="@color/deck_muted"
+                            android:textSize="14sp" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:orientation="horizontal">
+                            <Button
+                                android:id="@+id/pcTokenSaveButton"
+                                style="@style/DeckKeyAccent"
+                                android:layout_width="0dp"
+                                android:layout_height="46dp"
+                                android:layout_weight="1"
+                                android:text="@string/pairing_token_save" />
+                            <Button
+                                android:id="@+id/pcTokenClearButton"
+                                style="@style/DeckKey"
+                                android:layout_width="0dp"
+                                android:layout_height="46dp"
+                                android:layout_weight="1"
+                                android:text="@string/pairing_token_clear" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/pcEndpointText"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:text="@string/pairing_current_none"
+                            android:textColor="@color/deck_muted"
+                            android:textSize="12sp" />
+
+                        <TextView
+                            style="@style/CardTitle"
+                            android:layout_marginTop="18dp"
+                            android:text="GÖRÜNÜM AYARLARI" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="Arka plan görseli"
+                            android:textColor="@color/deck_muted"
+                            android:textSize="12sp" />
+
+                        <TextView
+                            android:id="@+id/backgroundImageStatus"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:text="Varsayılan arka plan"
+                            android:textColor="@color/deck_text"
+                            android:textSize="12sp" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="7dp"
+                            android:orientation="horizontal">
+
+                            <Button
+                                android:id="@+id/backgroundImageChooseButton"
+                                style="@style/DeckKeyAccent"
+                                android:layout_width="0dp"
+                                android:layout_height="46dp"
+                                android:layout_weight="1"
+                                android:text="Telefondan seç" />
+
+                            <Button
+                                android:id="@+id/backgroundImageResetButton"
+                                style="@style/DeckKey"
+                                android:layout_width="0dp"
+                                android:layout_height="46dp"
+                                android:layout_marginStart="8dp"
+                                android:layout_weight="1"
+                                android:text="Arka planı sıfırla" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="Arka plan parlaklığı"
+                            android:textColor="@color/deck_muted"
+                            android:textSize="12sp" />
+
+                        <SeekBar
+                            android:id="@+id/backgroundBrightnessSeek"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:max="100"
+                            android:progress="92"
+                            android:progressTint="@color/deck_amber"
+                            android:thumbTint="@color/deck_amber" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="Panel saydamlığı"
+                            android:textColor="@color/deck_muted"
+                            android:textSize="12sp" />
+
+                        <SeekBar
+                            android:id="@+id/panelTransparencySeek"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:max="100"
+                            android:progress="100"
+                            android:progressTint="@color/deck_mint"
+                            android:thumbTint="@color/deck_mint" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:orientation="horizontal">
+                            <Button
+                                android:id="@+id/deckEditToggleButton"
+                                style="@style/DeckKeyAccent"
+                                android:layout_width="0dp"
+                                android:layout_height="46dp"
+                                android:layout_weight="1"
+                                android:text="Deck düzenle" />
+                            <Button
+                                android:id="@+id/deckEditResetButton"
+                                style="@style/DeckKey"
+                                android:layout_width="0dp"
+                                android:layout_height="46dp"
+                                android:layout_weight="1"
+                                android:text="Varsayılana dön" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- BOTTOM NAVIGATION BAR -->
+        <LinearLayout
+            android:id="@+id/bottomNav"
+            android:layout_width="match_parent"
+            android:layout_height="68dp"
+            android:background="@drawable/bg_bottom_nav"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="6dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="6dp"
+            android:paddingBottom="6dp">
+
+            <LinearLayout
+                android:id="@+id/navDeck"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="@drawable/bg_nav_tab_active"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical">
+                <ImageView
+                    android:id="@+id/navDeckIcon"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:src="@drawable/ic_nav_deck"
+                    android:tint="@color/deck_amber" />
+                <TextView
+                    android:id="@+id/navDeckLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/nav_deck"
+                    android:textColor="@color/deck_amber"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/navMedia"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical">
+                <ImageView
+                    android:id="@+id/navMediaIcon"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:src="@drawable/ic_nav_media"
+                    android:tint="@color/deck_muted" />
+                <TextView
+                    android:id="@+id/navMediaLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/nav_media"
+                    android:textColor="@color/deck_muted"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/navControl"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical">
+                <ImageView
+                    android:id="@+id/navControlIcon"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:src="@drawable/ic_nav_control"
+                    android:tint="@color/deck_muted" />
+                <TextView
+                    android:id="@+id/navControlLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/nav_control"
+                    android:textColor="@color/deck_muted"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/navPc"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical">
+                <ImageView
+                    android:id="@+id/navPcIcon"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:src="@drawable/ic_nav_pc"
+                    android:tint="@color/deck_muted" />
+                <TextView
+                    android:id="@+id/navPcLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/nav_pc"
+                    android:textColor="@color/deck_muted"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- LANDSCAPE XENEON-STYLE DECK DASHBOARD -->
+    <include
+        android:id="@+id/landscapeDeck"
+        layout="@layout/deck_dashboard" />
+
+    <!-- FLOATING ACTION FEEDBACK PILL (auto-hides when idle) -->
+    <TextView
+        android:id="@+id/actionText"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="80dp"
+        android:background="@drawable/bg_action_toast"
+        android:elevation="6dp"
+        android:gravity="center"
+        android:maxWidth="300dp"
+        android:paddingStart="18dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="18dp"
+        android:paddingBottom="10dp"
+        android:textColor="@color/deck_text"
+        android:textSize="13sp"
+        android:visibility="gone" />
+
+    <!-- FIRST-RUN PAIRING GATE OVERLAY -->
+    <ScrollView
+        android:id="@+id/pairingGateOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#F5121110"
+        android:clickable="true"
+        android:focusable="true"
+        android:fillViewport="true"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="24dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_media_panel"
+                android:maxWidth="460dp"
+                android:orientation="vertical"
+                android:padding="22dp">
+
+                <TextView
+                    style="@style/SectionHeading"
+                    android:text="PC KÖPRÜSÜNÜ BAĞLA"
+                    android:textSize="18sp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="Devam etmek için bilgisayarındaki /pair QR kodunu okut veya aynı ağdaki açık PC Bridge uygulamasını bul."
+                    android:textColor="@color/deck_muted"
+                    android:textSize="13sp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/gateQrScanButton"
+                        style="@style/DeckKeyAccent"
+                        android:layout_width="0dp"
+                        android:layout_height="52dp"
+                        android:layout_weight="1"
+                        android:text="@string/pairing_scan_qr" />
+
+                    <Button
+                        android:id="@+id/gateDiscoverButton"
+                        style="@style/DeckKey"
+                        android:layout_width="0dp"
+                        android:layout_height="52dp"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:text="@string/pairing_discover" />
+                </LinearLayout>
+
+                <EditText
+                    android:id="@+id/gateEndpointInput"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="14dp"
+                    android:background="@drawable/bg_deck_key"
+                    android:hint="@string/pairing_endpoint_hint"
+                    android:imeOptions="actionDone"
+                    android:inputType="text"
+                    android:maxLines="1"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
+                    android:textColor="@color/deck_text"
+                    android:textColorHint="@color/deck_muted"
+                    android:textSize="14sp" />
+
+                <EditText
+                    android:id="@+id/gateTokenInput"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/bg_deck_key"
+                    android:hint="@string/pairing_token_hint"
+                    android:imeOptions="actionDone"
+                    android:inputType="textPassword"
+                    android:maxLines="1"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
+                    android:textColor="@color/deck_text"
+                    android:textColorHint="@color/deck_muted"
+                    android:textSize="14sp" />
+
+                <Button
+                    android:id="@+id/gatePairSaveButton"
+                    style="@style/DeckKeyAccent"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="10dp"
+                    android:text="@string/pairing_save" />
+
+                <TextView
+                    android:id="@+id/gateStatusText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:textColor="@color/deck_amber"
+                    android:textSize="12sp" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</FrameLayout>

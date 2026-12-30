@@ -1,0 +1,693 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tablet landscape (sw600dp-land): Full 3-column Xeneon Edge / Virtual Stream Deck -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:visibility="gone">
+
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_anime_cyberpunk"
+    android:orientation="horizontal"
+    android:padding="14dp">
+
+    <!-- COLUMN 1 (35%): Flip-Clock + Big Day Card & Mini Calendar -->
+    <LinearLayout
+        android:id="@+id/landTabletColumnOne"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginEnd="10dp"
+        android:layout_weight="1.06"
+        android:orientation="vertical">
+
+        <!-- Flip Clock Card -->
+        <LinearLayout
+            android:id="@+id/landCalendarCard"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginBottom="10dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_deck_frame"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:visibility="gone"
+            android:padding="16dp">
+
+            <TextView
+                android:id="@+id/landDateLine"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:letterSpacing="0.14"
+                android:text="ÇARŞAMBA · 23 ARALIK"
+                android:textColor="@color/deck_muted"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginTop="12dp"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/flipH1"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_flip_tile"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:text="0"
+                    android:textColor="@color/deck_text"
+                    android:textSize="54sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/flipH2"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="5dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_flip_tile"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:text="0"
+                    android:textColor="@color/deck_text"
+                    android:textSize="54sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/flipColon1"
+                    android:layout_width="18dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text=":"
+                    android:textColor="@color/deck_amber"
+                    android:textSize="40sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/flipM1"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_flip_tile"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:text="0"
+                    android:textColor="@color/deck_text"
+                    android:textSize="54sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/flipM2"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="5dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_flip_tile"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:text="0"
+                    android:textColor="@color/deck_text"
+                    android:textSize="54sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/flipColon2"
+                    android:layout_width="18dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text=":"
+                    android:textColor="@color/deck_amber"
+                    android:textSize="40sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/flipS1"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_flip_tile"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:text="0"
+                    android:textColor="@color/deck_muted"
+                    android:textSize="42sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/flipS2"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="5dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_flip_tile"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:text="0"
+                    android:textColor="@color/deck_muted"
+                    android:textSize="42sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Bottom Row: Big Day Card + Mini Calendar -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1.05"
+            android:background="@drawable/bg_deck_frame"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="14dp">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="10dp"
+                android:layout_weight="0.42"
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/landWeekdayText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.12"
+                    android:text="ÇARŞAMBA"
+                    android:textColor="@color/deck_amber"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/landDayNumText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:text="23"
+                    android:textColor="@color/deck_text"
+                    android:textSize="76sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/landMonthYearText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.08"
+                    android:text="ARALIK 2026"
+                    android:textColor="@color/deck_muted"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="1dp"
+                android:layout_height="match_parent"
+                android:layout_marginTop="8dp"
+                android:layout_marginBottom="8dp"
+                android:background="#2B2521" />
+
+            <com.ugur.phonepclauncher.MiniCalendarView
+                android:id="@+id/landMiniCalendar"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="10dp"
+                android:layout_weight="0.58" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- COLUMN 2 (31%): PC Telemetry + Now Playing -->
+    <LinearLayout
+        android:id="@+id/landTabletColumnTwo"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginEnd="10dp"
+        android:layout_weight="0.92"
+        android:orientation="vertical">
+
+        <!-- Live PC Telemetry -->
+        <LinearLayout
+            android:id="@+id/landTelemetryCard"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginBottom="10dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_deck_frame"
+            android:clickable="true"
+            android:focusable="true"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    style="@style/SectionHeading"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:text="PC CANLI DURUM" />
+
+                <TextView
+                    android:id="@+id/landStatusChip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="26dp"
+                    android:background="@drawable/bg_connection_pending"
+                    android:gravity="center"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:singleLine="true"
+                    android:text="@string/connection_connecting"
+                    android:textColor="@color/deck_muted"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- Big CPU / RAM Readouts -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginTop="10dp"
+                android:layout_weight="1"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="10dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:letterSpacing="0.08"
+                        android:text="CPU"
+                        android:textColor="@color/deck_muted"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+                    <TextView
+                        android:id="@+id/landCpuText"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="--%"
+                        android:textColor="@color/deck_text"
+                        android:textSize="38sp"
+                        android:textStyle="bold" />
+                    <ProgressBar
+                        android:id="@+id/landCpuBar"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="8dp"
+                        android:layout_marginTop="4dp"
+                        android:max="100"
+                        android:progressBackgroundTint="#382F29"
+                        android:progressTint="@color/deck_amber" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:letterSpacing="0.08"
+                        android:text="RAM"
+                        android:textColor="@color/deck_muted"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+                    <TextView
+                        android:id="@+id/landRamText"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="--%"
+                        android:textColor="@color/deck_text"
+                        android:textSize="38sp"
+                        android:textStyle="bold" />
+                    <ProgressBar
+                        android:id="@+id/landRamBar"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="8dp"
+                        android:layout_marginTop="4dp"
+                        android:max="100"
+                        android:progressBackgroundTint="#382F29"
+                        android:progressTint="@color/deck_mint" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/landRamDetailText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Bellek bilgisi bekleniyor"
+                android:textColor="@color/deck_muted"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <!-- Now Playing Hero Card -->
+        <LinearLayout
+            android:id="@+id/landMediaCard"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1.05"
+            android:background="@drawable/bg_now_playing"
+            android:clickable="true"
+            android:focusable="true"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                style="@style/SectionHeading"
+                android:text="@string/window_heading" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginTop="10dp"
+                android:layout_weight="1"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="52dp"
+                    android:layout_height="52dp"
+                    android:background="@drawable/bg_deck_key_accent"
+                    android:gravity="center"
+                    android:text="♫"
+                    android:textColor="@color/deck_amber"
+                    android:textSize="26sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/landMediaTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="2"
+                        android:text="@string/window_waiting"
+                        android:textColor="@color/deck_text"
+                        android:textSize="18sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/landMediaSub"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="@string/now_playing_source_waiting"
+                        android:textColor="@color/deck_muted"
+                        android:textSize="13sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <ProgressBar
+                android:id="@+id/landMediaProgress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="5dp"
+                android:layout_marginTop="10dp"
+                android:max="1000"
+                android:progress="0"
+                android:progressBackgroundTint="#382F29"
+                android:progressTint="@color/deck_amber" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal">
+                <TextView
+                    android:id="@+id/landMediaPos"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="0:00"
+                    android:textColor="@color/deck_muted"
+                    android:textSize="11sp" />
+                <TextView
+                    android:id="@+id/landMediaDur"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="--:--"
+                    android:textColor="@color/deck_muted"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="horizontal">
+                <Button
+                    android:id="@+id/landSeekBack"
+                    style="@style/DeckKeyMedia"
+                    android:layout_width="0dp"
+                    android:layout_height="46dp"
+                    android:layout_margin="3dp"
+                    android:layout_weight="1"
+                    android:text="−10 sn" />
+                <Button
+                    android:id="@+id/landPlayPause"
+                    style="@style/DeckKeyMediaPrimary"
+                    android:layout_width="0dp"
+                    android:layout_height="46dp"
+                    android:layout_margin="3dp"
+                    android:layout_weight="1.2"
+                    android:text="▶" />
+                <Button
+                    android:id="@+id/landSeekFwd"
+                    style="@style/DeckKeyMedia"
+                    android:layout_width="0dp"
+                    android:layout_height="46dp"
+                    android:layout_margin="3dp"
+                    android:layout_weight="1"
+                    android:text="+10 sn" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- COLUMN 3 (34%): Grouped Icon-Only Virtual Stream Deck -->
+    <LinearLayout
+        android:id="@+id/landTabletColumnThree"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1.02"
+        android:background="@drawable/bg_deck_frame"
+        android:orientation="vertical"
+        android:padding="10dp">
+
+        <!-- Group 1: Warm copper quick controls -->
+        <LinearLayout
+            android:id="@+id/landQuickGroup"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginBottom="8dp"
+            android:layout_weight="0.92"
+            android:background="@drawable/bg_deck_group_warm"
+            android:orientation="horizontal"
+            android:padding="6dp">
+
+            <ImageButton
+                android:id="@+id/landBtnShot"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_margin="4dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_deck_icon_copper"
+                android:contentDescription="@string/action_screenshot"
+                android:padding="16dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_screenshot"
+                android:tint="#1A120E" />
+
+            <ImageButton
+                android:id="@+id/landBtnVolDown"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_margin="4dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_deck_icon_tile"
+                android:contentDescription="@string/volume_down"
+                android:padding="16dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_vol_down" />
+
+            <ImageButton
+                android:id="@+id/landBtnVolMute"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_margin="4dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_deck_icon_tile"
+                android:contentDescription="@string/volume_mute"
+                android:padding="16dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_vol_mute"
+                android:tint="@color/deck_amber" />
+
+            <ImageButton
+                android:id="@+id/landBtnVolUp"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_margin="4dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_deck_icon_tile"
+                android:contentDescription="@string/volume_up"
+                android:padding="16dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_vol_up" />
+
+            <ImageButton
+                android:id="@+id/landBtnPower"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_margin="4dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_deck_key_danger"
+                android:contentDescription="@string/action_shutdown_compact"
+                android:padding="16dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_power"
+                android:tint="@color/deck_danger" />
+        </LinearLayout>
+
+        <!-- Group 2: Apps 5x2 + 2 -->
+        <LinearLayout
+            android:id="@+id/landAppsGroup"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginBottom="8dp"
+            android:layout_weight="2.5"
+            android:background="@drawable/bg_deck_group"
+            android:orientation="vertical"
+            android:padding="6dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:orientation="horizontal">
+                <ImageButton android:id="@+id/landAppObs" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_deck_icon_tile" android:contentDescription="@string/app_obs" android:padding="16dp" android:scaleType="fitCenter" android:src="@drawable/logo_obs" />
+                <ImageButton android:id="@+id/landAppDiscord" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_deck_icon_tile" android:contentDescription="@string/app_discord" android:padding="16dp" android:scaleType="fitCenter" android:src="@drawable/logo_discord" />
+                <ImageButton android:id="@+id/landAppFirefox" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_deck_icon_tile" android:contentDescription="@string/app_firefox" android:padding="16dp" android:scaleType="fitCenter" android:src="@drawable/logo_firefox" />
+                <ImageButton android:id="@+id/landAppVscode" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_deck_icon_tile" android:contentDescription="@string/app_vscode" android:padding="16dp" android:scaleType="fitCenter" android:src="@drawable/logo_vscode" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:orientation="horizontal">
+                <ImageButton android:id="@+id/landAppObsidian" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_deck_icon_tile" android:contentDescription="@string/app_obsidian" android:padding="16dp" android:scaleType="fitCenter" android:src="@drawable/logo_obsidian" />
+                <ImageButton android:id="@+id/landAppYoutube" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_deck_icon_tile" android:contentDescription="@string/app_youtube" android:padding="16dp" android:scaleType="fitCenter" android:src="@drawable/ic_youtube" />
+                <ImageButton android:id="@+id/landAppTerminal" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_deck_icon_tile" android:contentDescription="@string/app_terminal" android:padding="16dp" android:scaleType="fitCenter" android:src="@drawable/ic_terminal" />
+                <ImageButton android:id="@+id/landAppTlauncher" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_deck_icon_tile" android:contentDescription="@string/app_tlauncher" android:padding="16dp" android:scaleType="fitCenter" android:src="@drawable/logo_tlauncher" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:orientation="horizontal">
+                <ImageButton android:id="@+id/landAppGithub" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_deck_icon_tile" android:contentDescription="@string/app_github" android:padding="16dp" android:scaleType="fitCenter" android:src="@drawable/ic_github" />
+                <ImageButton android:id="@+id/landAppAnimecix" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_deck_icon_tile" android:contentDescription="@string/app_animecix_name" android:padding="16dp" android:scaleType="fitCenter" android:src="@drawable/logo_animecix" />
+                <ImageButton android:id="@+id/landAppSloyce" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_deck_icon_tile" android:contentDescription="@string/app_sloyce" android:padding="16dp" android:scaleType="fitCenter" android:src="@drawable/ic_sloyce" />
+                <ImageButton android:id="@+id/landAppWallpaper" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_deck_icon_tile" android:contentDescription="@string/app_wallpaper_engine" android:padding="16dp" android:scaleType="fitCenter" android:src="@drawable/ic_wallpaper_engine" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Group 3: Sage view switches -->
+        <LinearLayout
+            android:id="@+id/landNavGroup"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="0.88"
+            android:background="@drawable/bg_deck_group_sage"
+            android:orientation="horizontal"
+            android:padding="6dp">
+
+            <ImageButton android:id="@+id/landNavMedia" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_deck_icon_tile" android:contentDescription="@string/nav_media" android:padding="15dp" android:scaleType="fitCenter" android:src="@drawable/ic_nav_media" android:tint="@color/deck_mint" />
+            <ImageButton android:id="@+id/landNavControl" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_deck_icon_tile" android:contentDescription="@string/nav_control" android:padding="15dp" android:scaleType="fitCenter" android:src="@drawable/ic_nav_control" android:tint="@color/deck_mint" />
+            <ImageButton android:id="@+id/landNavPc" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_deck_icon_tile" android:contentDescription="@string/nav_pc" android:padding="15dp" android:scaleType="fitCenter" android:src="@drawable/ic_nav_pc" android:tint="@color/deck_mint" />
+            <ImageButton android:id="@+id/landBtnRunningApps" android:layout_width="0dp" android:layout_height="match_parent" android:layout_margin="4dp" android:layout_weight="1" android:background="@drawable/bg_deck_icon_tile" android:contentDescription="@string/section_running_apps" android:padding="15dp" android:scaleType="fitCenter" android:src="@drawable/ic_layers" android:tint="@color/deck_mint" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/landRunningAppsPanel"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_gravity="center"
+        android:layout_margin="28dp"
+        android:background="@drawable/bg_deck_frame"
+        android:elevation="8dp"
+        android:orientation="vertical"
+        android:padding="18dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                style="@style/SectionHeading"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:text="@string/section_running_apps" />
+
+            <Button
+                android:id="@+id/landRunningAppsRefresh"
+                style="@style/DeckKey"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:layout_marginEnd="8dp"
+                android:text="@string/refresh"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/landRunningAppsClose"
+                style="@style/DeckKey"
+                android:layout_width="52dp"
+                android:layout_height="40dp"
+                android:text="@string/close_panel"
+                android:textSize="14sp" />
+        </LinearLayout>
+
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="12dp"
+            android:layout_weight="1">
+
+            <LinearLayout
+                android:id="@+id/landRunningAppsList"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </ScrollView>
+    </LinearLayout>
+</FrameLayout>
