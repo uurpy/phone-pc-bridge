@@ -1,17 +1,5 @@
-use super::{shell_open, spawn_command, PathBuf, Value, DEFAULT_ACTIONS_JSON};
+use super::{shell_open, spawn_command, PathBuf};
 use std::process::Command;
-
-pub fn resolve_action(config: &Value, name: &str) -> Option<Value> {
-    let actions = config.get("actions")?.as_object()?;
-    // Older actions.json files predate the Steam tile. Keep explicit overrides.
-    actions.get(name).cloned().or_else(|| {
-        if name != "steam" {
-            return None;
-        }
-        let defaults: Value = serde_json::from_str(DEFAULT_ACTIONS_JSON).ok()?;
-        defaults.get("actions")?.get(name).cloned()
-    })
-}
 
 #[link(name = "advapi32")]
 extern "system" {
@@ -100,14 +88,16 @@ pub fn launch(game: Option<&str>) -> Result<(), String> {
 mod tests {
     use super::*;
     use serde_json::json;
+    use crate::resolve_action;
 
     #[test]
-    fn legacy_config_only_fills_missing_steam() {
+    fn legacy_config_fills_missing_tiles() {
         let old = json!({"actions": {}});
         assert_eq!(
             resolve_action(&old, "steam").unwrap()["target"],
             "steam://open/main"
         );
+        assert_eq!(resolve_action(&old, "spotify").unwrap()["target"], "spotify:");
         assert!(resolve_action(&old, "shutdown").is_none());
         let custom = json!({"actions":{"steam":{"target":"custom"}}});
         assert_eq!(

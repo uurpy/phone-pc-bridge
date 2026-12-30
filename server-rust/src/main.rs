@@ -1134,9 +1134,40 @@ fn expand_env_vars(input: &str) -> String {
     out
 }
 
+pub fn resolve_action(config: &Value, name: &str) -> Option<Value> {
+    let actions = config.get("actions")?.as_object()?;
+    // Older actions.json files predate these tiles. Keep explicit overrides.
+    actions.get(name).cloned().or_else(|| {
+        if !matches!(name, "steam" | "spotify" | "browser") {
+            return None;
+        }
+        let defaults: Value = serde_json::from_str(DEFAULT_ACTIONS_JSON).ok()?;
+        defaults.get("actions")?.get(name).cloned()
+    })
+}
+
+fn spotify_exe() -> Option<PathBuf> {
+    std::env::var_os("APPDATA").map(|dir| PathBuf::from(dir).join(r"Spotify\Spotify.exe"))
+        .filter(|path| path.is_file())
+}
+
+fn launch_spotify() -> Result<(), String> {
+    // Avoid Windows' app chooser when no Spotify handler is installed.
+    if let Some(exe) = spotify_exe() {
+        if spawn_command(&mut Command::new(exe)).is_ok() { return Ok(()); }
+    }
+    let registered = [
+        r"HKCR\spotify\shell\open\command",
+        r"HKCU\Software\Microsoft\Windows\Shell\Associations\UrlAssociations\spotify\UserChoice",
+    ].iter().any(|key| silent_command("reg.exe").args(["query", key])
+        .output().is_ok_and(|output| output.status.success()));
+    if registered && shell_open("spotify:").is_ok() { return Ok(()); }
+    shell_open("https://open.spotify.com/")
+}
+
 fn launch_action(name: &str) -> ActionResult {
     let config = load_config();
-    let action = steam::resolve_action(&config, name)
+    let action = resolve_action(&config, name)
         .ok_or_else(|| (404, "unknown action".to_string()))?;
     let kind = str_field(&action, "kind");
     let kind = if kind.is_empty() { "executable" } else { kind };
@@ -1233,6 +1264,8 @@ fn launch_action(name: &str) -> ActionResult {
         "protocol" => {
             if name == "steam" && target.eq_ignore_ascii_case("steam://open/main") {
                 steam::launch(None).map_err(|e| (500, e))?;
+            } else if name == "spotify" && target.eq_ignore_ascii_case("spotify:") {
+                launch_spotify().map_err(|e| (500, e))?;
             } else if is_allowed_url(&target) {
                 shell_open(&target).map_err(|e| (500, e))?;
             } else {
@@ -1571,7 +1604,70 @@ fn focus_window(raw: &str) -> ActionResult {
     Ok((200, json!({"status":"focused","hwnd":address as i64})))
 }
 
+fn tile_icon(action: &str) -> Result<Vec<u8>, String> {
+    // Never interpret a request parameter as a file path.
+    let names: &[&str] = match action {
+        "steam" => &["Steam"],
+        "spotify" => &["Spotify", "Spotify Music"],
+        "obs" => &["OBS Studio", "OBS Studio (64bit)"],
+        "firefox" => &["Firefox", "Mozilla Firefox"],
+        "discord" => &["Discord"],
+        "vscode" => &["Visual Studio Code"],
+        "terminal" => &["Windows Terminal", "Windows PowerShell"],
+        "obsidian" => &["Obsidian"],
+        "tlauncher" => &["TLauncher"],
+        "wallpaper_engine" => &["Wallpaper Engine"],
+        "t3code" => &["T3 Code"],
+        _ => return Err("unknown tile".into()),
+    };
+    for app in installed_app_shortcuts() {
+        let id = str_field(&app, "id");
+        if id.len() == 16 && id.bytes().all(|c| c.is_ascii_hexdigit())
+            && names.iter().any(|n| n.eq_ignore_ascii_case(str_field(&app, "name")))
+        {
+            if let Ok(icon) = installed_app_icon(id) {
+                return Ok(icon);
+            }
+        }
+    }
+    let exe = match action {
+        "steam" => steam::roots().into_iter().map(|p| p.join("steam.exe")).find(|p| p.is_file()),
+        "spotify" => spotify_exe(),
+        _ => resolve_action(&load_config(), action)
+            .filter(|a| str_field(a, "kind") == "executable")
+            .map(|a| PathBuf::from(expand_env_vars(str_field(&a, "target")))),
+    }.ok_or("no executable")?;
+    if !exe.is_absolute() || !exe.is_file() || !exe.extension().is_some_and(|e| e.eq_ignore_ascii_case("exe")) {
+        return Err("invalid executable".into());
+    }
+    extract_icon(&exe)
+}
+
+fn game_icon(id: &str) -> Result<Vec<u8>, String> {
+    if id.is_empty() || id.len() > 10 || !id.bytes().all(|c| c.is_ascii_digit()) {
+        return Err("invalid game".into());
+    }
+    for root in steam::roots() {
+        let dir = root.join("appcache").join("librarycache").join(id);
+        for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let path = entry.path();
+            let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
+            if stem.len() == 40 && stem.bytes().all(|c| c.is_ascii_hexdigit())
+                && path.extension().is_some_and(|s| s == "jpg")
+                && entry.metadata().is_ok_and(|m| m.len() <= 524288)
+            {
+                if let Ok(data) = std::fs::read(path) {
+                    if data.starts_with(&[0xff, 0xd8]) { return Ok(data); }
+                }
+            }
+        }
+    }
+    Err("no cached game icon".into())
+}
+
 fn installed_app_icon(id: &str) -> Result<Vec<u8>, String> {
+    if let Some(action) = id.strip_prefix("tile:") { return tile_icon(action); }
+    if let Some(game) = id.strip_prefix("steam:") { return game_icon(game); }
     if id.len() != 16 || !id.bytes().all(|byte| byte.is_ascii_hexdigit()) { return Err("invalid app id".into()); }
     let mut shortcut = None;
     for (root, max_depth, _) in shortcut_roots() {
@@ -1601,16 +1697,21 @@ fn installed_app_icon(id: &str) -> Result<Vec<u8>, String> {
         }
     }
     let shortcut = shortcut.ok_or("app not found")?;
-    let temp = std::env::temp_dir().join(format!("phone-pc-icon-{id}.png"));
-    let path64 = base64::encode(shortcut.to_string_lossy().as_bytes());
-    let out64 = base64::encode(temp.to_string_lossy().as_bytes());
-    let script = format!("Add-Type -AssemblyName System.Drawing; $p=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{path64}')); $o=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{out64}')); $sh=New-Object -ComObject WScript.Shell; $sc=$sh.CreateShortcut($p); $ico=$null; if($sc.IconLocation){{$ip=$sc.IconLocation.Split(',')[0]; if(Test-Path $ip){{$ico=[Drawing.Icon]::ExtractAssociatedIcon($ip)}}}}; if(-not $ico -and (Test-Path $sc.TargetPath)){{$ico=[Drawing.Icon]::ExtractAssociatedIcon($sc.TargetPath)}}; if(-not $ico){{exit 2}}; $stream=[IO.File]::Create($o); $ico.ToBitmap().Save($stream,[Drawing.Imaging.ImageFormat]::Png); $stream.Dispose()");
-    let encoded = base64::encode(script.encode_utf16().flat_map(u16::to_le_bytes).collect::<Vec<_>>());
-    let status = silent_command("powershell.exe").args(["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-EncodedCommand", &encoded]).stdout(Stdio::null()).stderr(Stdio::null()).status().map_err(|e| e.to_string())?;
-    if !status.success() { return Err("icon unavailable".into()); }
-    let bytes = std::fs::read(&temp).map_err(|e| e.to_string());
-    let _ = std::fs::remove_file(temp);
-    bytes
+    extract_icon(&shortcut)
+}
+
+fn extract_icon(shortcut: &Path) -> Result<Vec<u8>, String> {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    let path64 = STANDARD.encode(shortcut.to_string_lossy().as_bytes());
+    let script = include_str!("app-icon.ps1").replace("PATH_BASE64", &path64);
+    let encoded = STANDARD.encode(script.encode_utf16().flat_map(u16::to_le_bytes).collect::<Vec<_>>());
+    let output = silent_command("powershell.exe")
+        .args(["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-EncodedCommand", &encoded])
+        .output().map_err(|e| e.to_string())?;
+    if !output.status.success() || !output.stdout.starts_with(b"\x89PNG") {
+        return Err("icon unavailable".into());
+    }
+    Ok(output.stdout)
 }
 
 // ------------------------------------------------------------------ HTTP sunucusu
@@ -2166,7 +2267,10 @@ fn handle_connection(stream: TcpStream) {
         }
         if request.method == "GET" && request.path.starts_with("/app-icon/") {
             match installed_app_icon(&request.path["/app-icon/".len()..]) {
-                Ok(png) => { if !write_binary_response(&mut writer, 200, "image/png", &png, close) || close { break; } }
+                Ok(data) => {
+                    let mime = if data.starts_with(&[0xff, 0xd8]) { "image/jpeg" } else { "image/png" };
+                    if !write_binary_response(&mut writer, 200, mime, &data, close) || close { break; }
+                }
                 Err(_) => { let err = json!({"error":"icon unavailable"}); if !write_response(&mut writer, 404, &err, close) || close { break; } }
             }
             continue;

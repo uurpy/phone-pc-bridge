@@ -306,21 +306,21 @@ public class MainActivity extends Activity {
         findViewById(R.id.deckShot).setOnClickListener(view -> launch("screenshot"));
         findViewById(R.id.deckPlayPause).setOnClickListener(view -> launch("play_pause"));
 
-        findViewById(R.id.key1).setOnClickListener(view -> launch("tlauncher"));
-        findViewById(R.id.key2).setOnClickListener(view -> launch("obs"));
+        bindAppTile(R.id.key1, "tlauncher");
+        bindAppTile(R.id.key2, "obs");
         findViewById(R.id.obsLaunchButton).setOnClickListener(view -> launch("obs"));
-        findViewById(R.id.key3).setOnClickListener(view -> launch("firefox"));
+        bindAppTile(R.id.key3, "firefox");
         findViewById(R.id.key4).setOnClickListener(view -> launch("screenshot"));
         findViewById(R.id.key5).setOnClickListener(view -> checkStatus());
-        findViewById(R.id.key6).setOnClickListener(view -> launch("terminal"));
-        findViewById(R.id.key7).setOnClickListener(view -> launch("vscode"));
-        findViewById(R.id.key8).setOnClickListener(view -> launch("discord"));
+        bindAppTile(R.id.key6, "terminal");
+        bindAppTile(R.id.key7, "vscode");
+        bindAppTile(R.id.key8, "discord");
         findViewById(R.id.discordLaunchButton).setOnClickListener(view -> launch("discord"));
-        findViewById(R.id.keySteam).setOnClickListener(view -> launch("steam"));
-        findViewById(R.id.keySpotify).setOnClickListener(view -> launch("spotify"));
-        findViewById(R.id.key9).setOnClickListener(view -> launch("youtube_music"));
-        findViewById(R.id.key10).setOnClickListener(view -> launch("obsidian"));
-        findViewById(R.id.key11).setOnClickListener(view -> launch("github"));
+        bindAppTile(R.id.keySteam, "steam");
+        bindAppTile(R.id.keySpotify, "spotify");
+        bindAppTile(R.id.key9, "youtube_music");
+        bindAppTile(R.id.key10, "obsidian");
+        bindAppTile(R.id.key11, "github");
         findViewById(R.id.key13).setOnClickListener(view -> confirmShutdown());
         findViewById(R.id.key14).setOnClickListener(view -> launch("wake"));
         findViewById(R.id.key15).setOnClickListener(view -> launch("t3code"));
@@ -330,8 +330,8 @@ public class MainActivity extends Activity {
         findViewById(R.id.key21).setOnClickListener(view -> launch("seek_forward"));
         findViewById(R.id.key22).setOnClickListener(view -> launch("volume_up"));
         findViewById(R.id.key23).setOnClickListener(view -> launch("volume_mute"));
-        findViewById(R.id.key24).setOnClickListener(view -> launch("youtube"));
-        findViewById(R.id.key25).setOnClickListener(view -> launch("wallpaper_engine"));
+        bindAppTile(R.id.key24, "youtube");
+        bindAppTile(R.id.key25, "wallpaper_engine");
         findViewById(R.id.moreAppsButton).setOnClickListener(view -> {
             moreAppsExpanded = !moreAppsExpanded;
             applyMoreAppsState();
@@ -619,49 +619,15 @@ public class MainActivity extends Activity {
                     .show();
             return true;
         });
-        if (action.startsWith("installed:") && !action.startsWith("installed:steam:")) {
-            loadInstalledAppIcon(action, icon);
-        }
+        deckIcons.bind(icon, action.startsWith("link:") ? customLinkUrl(action) : action);
         appendAddButton();
     }
 
-    private void loadInstalledAppIcon(String action, ImageView target) {
-        String appId = action.substring("installed:".length());
-        actionExecutor.execute(() -> {
-            try {
-                byte[] png = readBytes("/app-icon/" + appId);
-                Bitmap bitmap = BitmapFactory.decodeByteArray(png, 0, png.length);
-                if (bitmap != null) runOnUiThread(() -> {
-                    if (target.getParent() != null) target.setImageBitmap(bitmap);
-                });
-            } catch (Exception ignored) { }
-        });
-    }
-
-    private byte[] readBytes(String path) throws Exception {
-        Exception lastError = null;
-        for (String serverIp : orderedServerIps()) {
-            HttpURLConnection connection = null;
-            try {
-                connection = (HttpURLConnection) new URL(endpointUrl(serverIp, path)).openConnection();
-                addAuthorization(connection, serverIp, endpointPortFor(serverIp));
-                connection.setConnectTimeout(2500);
-                connection.setReadTimeout(5000);
-                connection.setRequestMethod("GET");
-                int code = connection.getResponseCode();
-                if (code < 200 || code >= 300) throw new java.io.IOException("icon HTTP " + code);
-                java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream();
-                try (java.io.InputStream input = connection.getInputStream()) {
-                    byte[] buffer = new byte[8192];
-                    int count;
-                    while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
-                }
-                setConnection(serverIp);
-                return output.toByteArray();
-            } catch (Exception error) { lastError = error; }
-        }
-        throw lastError == null ? new java.io.IOException("No launcher endpoint") : lastError;
-    }
+    private final DeckIcons deckIcons = new DeckIcons((server, path) -> {
+        HttpURLConnection connection = (HttpURLConnection) new URL(endpointUrl(server, path)).openConnection();
+        addAuthorization(connection, server, endpointPortFor(server));
+        return connection;
+    });
 
     private void appendAddButton() {
         if (landscapeDeck != null && isLandscapeOrientation()
@@ -921,13 +887,13 @@ public class MainActivity extends Activity {
         if (action.startsWith("installed:steam:")) return R.drawable.ic_steam;
         if (action.startsWith("installed:")) return R.drawable.ic_nav_pc;
         if (action.startsWith("link:")) {
-            String url = customLinkUrl(action).toLowerCase(java.util.Locale.ROOT);
-            if (url.contains("music.youtube.")) return R.drawable.ic_youtube_music;
-            if (url.contains("youtube.") || url.contains("youtu.be")) return R.drawable.ic_youtube;
-            if (url.contains("spotify")) return R.drawable.ic_spotify;
-            if (url.startsWith("steam://") || url.contains("steampowered.com")) return R.drawable.ic_steam;
-            if (url.contains("github.com")) return R.drawable.ic_github;
-            if (url.contains("discord.")) return R.drawable.logo_discord;
+            String source = IconSource.sourceFor(customLinkUrl(action));
+            if ("https://music.youtube.com".equals(source)) return R.drawable.ic_youtube_music;
+            if ("https://www.youtube.com".equals(source) || "https://youtu.be".equals(source)) return R.drawable.ic_youtube;
+            if ("tile:spotify".equals(source) || "https://open.spotify.com".equals(source)) return R.drawable.ic_spotify;
+            if ("tile:steam".equals(source)) return R.drawable.ic_steam;
+            if ("https://github.com".equals(source)) return R.drawable.ic_github;
+            if ("tile:discord".equals(source) || "https://discord.com".equals(source)) return R.drawable.logo_discord;
             return R.drawable.ic_link;
         }
         switch (action) {
@@ -1160,6 +1126,7 @@ public class MainActivity extends Activity {
             int appIndex = appIndexForAction(landAppOrder[slot]);
             if (appIndex < 0) appIndex = slot;
             button.setImageResource(LAND_APP_DRAWABLES[appIndex]);
+            deckIcons.bind(button, landAppOrder[slot]);
             button.setContentDescription(landAppOrder[slot]);
             button.setTag(index);
             button.setOnClickListener(view -> {
@@ -1265,6 +1232,12 @@ public class MainActivity extends Activity {
         findViewById(R.id.appGridMore).setVisibility(moreAppsExpanded ? View.VISIBLE : View.GONE);
         ((Button) findViewById(R.id.moreAppsButton)).setText(
                 moreAppsExpanded ? R.string.apps_less : R.string.apps_all);
+    }
+
+    private void bindAppTile(int id, String action) {
+        Button button = findViewById(id);
+        button.setOnClickListener(view -> launch(action));
+        if (!hasLandscapeDeck || !isLandscapeOrientation()) deckIcons.bind(button, action);
     }
 
     private void compactAppTiles() {
@@ -1994,6 +1967,7 @@ public class MainActivity extends Activity {
             labelResource = R.string.connection_pc_lan;
         }
         runOnUiThread(() -> {
+            deckIcons.connected(serverIp, endpointPortFor(serverIp));
             statusText.setText(labelResource);
             statusText.setTextColor(getColor(R.color.deck_mint));
             statusText.setBackgroundResource(R.drawable.bg_connection_chip);
@@ -3125,6 +3099,7 @@ public class MainActivity extends Activity {
         statusScheduler.shutdownNow();
         executor.shutdownNow();
         mouseExecutor.shutdownNow();
+        deckIcons.close();
         actionExecutor.shutdownNow();
         super.onDestroy();
     }
