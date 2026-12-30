@@ -214,7 +214,7 @@
                             android:textColor="@color/deck_amber" />
                     </LinearLayout>
 
-                    <!-- Primary Apps 3x2 -->
+                    <!-- User shortcuts -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -240,70 +240,10 @@
                     </LinearLayout>
 
                     <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal">
-                        <Button android:id="@+id/keySteam" style="@style/DeckKeyGrid" android:drawableTop="@drawable/ic_steam" android:text="@string/app_steam" />
-                        <Button android:id="@+id/keySpotify" style="@style/DeckKeyGrid" android:drawableTop="@drawable/ic_spotify" android:text="@string/app_spotify" />
-                        <Button android:id="@+id/key9" style="@style/DeckKeyGrid" android:drawableTop="@drawable/ic_youtube_music" android:text="@string/app_youtube_music" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal">
-                        <Button android:id="@+id/key24" style="@style/DeckKeyGrid" android:drawableTop="@drawable/ic_youtube" android:text="@string/app_youtube" />
-                        <Button android:id="@+id/key8" style="@style/DeckKeyGrid" android:drawableTop="@drawable/logo_discord" android:text="@string/app_discord" />
-                        <Button android:id="@+id/key2" style="@style/DeckKeyGrid" android:drawableTop="@drawable/logo_obs" android:text="@string/app_obs" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal">
-                        <Button android:id="@+id/key3" style="@style/DeckKeyGrid" android:drawableTop="@drawable/logo_firefox" android:text="@string/app_firefox" />
-                        <Button android:id="@+id/key7" style="@style/DeckKeyGrid" android:drawableTop="@drawable/logo_vscode" android:text="@string/app_vscode" />
-                        <Button android:id="@+id/key6" style="@style/DeckKeyGrid" android:drawableTop="@drawable/ic_terminal" android:text="@string/app_terminal" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:id="@+id/appGridMore"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:visibility="gone">
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="horizontal">
-                            <Button android:id="@+id/key1" style="@style/DeckKeyGrid" android:drawableTop="@drawable/logo_tlauncher" android:text="@string/app_tlauncher" />
-                            <Button android:id="@+id/key10" style="@style/DeckKeyGrid" android:drawableTop="@drawable/logo_obsidian" android:text="@string/app_obsidian" />
-                            <Button android:id="@+id/key25" style="@style/DeckKeyGrid" android:drawableTop="@drawable/ic_wallpaper_engine" android:text="@string/app_wallpaper_engine" />
-                        </LinearLayout>
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:orientation="horizontal">
-                            <Button android:id="@+id/key11" style="@style/DeckKeyGrid" android:drawableTop="@drawable/ic_github" android:text="@string/app_github" />
-                            <Button android:id="@+id/key4" style="@style/DeckKeyGrid" android:drawableTop="@drawable/ic_screenshot" android:text="@string/action_screenshot" />
-                            <Button android:id="@+id/key5" style="@style/DeckKeyGrid" android:drawableTop="@drawable/ic_pc_test" android:text="@string/action_pc_status" />
-                        </LinearLayout>
-                    </LinearLayout>
-
-                    <LinearLayout
                         android:id="@+id/portraitAddedAppsContainer"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical" />
-
-                    <Button
-                        android:id="@+id/moreAppsButton"
-                        style="@style/DeckKey"
-                        android:layout_width="match_parent"
-                        android:layout_height="46dp"
-                        android:layout_marginTop="6dp"
-                        android:text="@string/apps_all"
-                        android:textColor="@color/deck_muted" />
 
                     <!-- Open apps section -->
                     <LinearLayout

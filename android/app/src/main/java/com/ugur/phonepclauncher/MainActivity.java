@@ -34,7 +34,6 @@ import android.widget.FrameLayout;
 import android.widget.GridLayout;
 import android.widget.EditText;
 import android.widget.ImageView;
-import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
@@ -90,7 +89,6 @@ public class MainActivity extends Activity {
             PAGE_DECK, PAGE_MEDIA, PAGE_CONTROL, PAGE_PC
     };
     private static final String STATE_CURRENT_PAGE = "current_page";
-    private static final String STATE_MORE_APPS = "more_apps_expanded";
     private static final String PREFS_CONNECTION = "connection";
     private static final String PREFS_VISUAL = "visual";
     private static final String PREF_BACKGROUND_BRIGHTNESS = "background_brightness";
@@ -99,7 +97,6 @@ public class MainActivity extends Activity {
     private static final int BACKGROUND_IMAGE_REQUEST = 1002;
     private static final int CAMERA_PERMISSION_REQUEST = 1003;
     private static final int QR_SCAN_REQUEST = 1004;
-    private static final String PREF_LAND_APP_ORDER = "land_app_order_v2";
     private static final String PREF_PC_HOST = "pc_host";
     private static final String PREF_PC_PORT = "pc_port";
     // Bearer token yalnızca kullanıcı tarafından girilir; APK'ya derlenmez.
@@ -132,7 +129,6 @@ public class MainActivity extends Activity {
             actionText.setVisibility(View.GONE);
         }
     };
-    private boolean moreAppsExpanded = false;
     // Landscape Xeneon-style deck views (null in portrait placeholder)
     private View landscapeDeck;
     private boolean hasLandscapeDeck = false;
@@ -181,11 +177,7 @@ public class MainActivity extends Activity {
     private SeekBar panelTransparencySeek;
     private Button deckEditToggleButton;
     private boolean deckEditMode;
-    private ImageButton[] landAppButtons;
-    private String[] landAppOrder;
-    private LinearLayout appScrollRow;
     private LinearLayout appScrollContent;
-    private int appTileWidth;
     private final ArrayList<String> addedAppActions = new ArrayList<>();
     private static final String PREF_ADDED_APP_ACTIONS = "added_app_actions";
     private static final String PREF_ADDED_APP_NAMES = "added_app_names";
@@ -204,20 +196,6 @@ public class MainActivity extends Activity {
     private static final int[] DECK_TILE_IDS = {
             R.id.landTelemetryCard, R.id.landMediaCard, R.id.landCalendarCard,
             R.id.landQuickGroup, R.id.landAppsGroup, R.id.landNavGroup
-    };
-    private static final String[] DEFAULT_LAND_APP_ORDER = {
-            "steam", "spotify", "youtube_music", "youtube", "discord", "obs",
-            "firefox", "vscode", "terminal", "github", "obsidian", "wallpaper_engine"
-    };
-    private static final int[] LAND_APP_BUTTON_IDS = {
-            R.id.landAppSteam, R.id.landAppSpotify, R.id.landAppYtMusic, R.id.landAppYoutube,
-            R.id.landAppDiscord, R.id.landAppObs, R.id.landAppFirefox, R.id.landAppVscode,
-            R.id.landAppTerminal, R.id.landAppGithub, R.id.landAppObsidian, R.id.landAppWallpaper
-    };
-    private static final int[] LAND_APP_DRAWABLES = {
-            R.drawable.ic_steam, R.drawable.ic_spotify, R.drawable.ic_youtube_music, R.drawable.ic_youtube,
-            R.drawable.logo_discord, R.drawable.logo_obs, R.drawable.logo_firefox, R.drawable.logo_vscode,
-            R.drawable.ic_terminal, R.drawable.ic_github, R.drawable.logo_obsidian, R.drawable.ic_wallpaper_engine
     };
     private EditText keyboardInput;
     private int currentPage = PAGE_DECK;
@@ -272,11 +250,10 @@ public class MainActivity extends Activity {
         gateStatusText = findViewById(R.id.gateStatusText);
         rootScroll = findViewById(R.id.rootScroll);
         pageTitle = findViewById(R.id.pageTitle);
-        compactAppTiles();
         setupPageSwipe();
         setupBottomNav();
         setupLandscapeDeck();
-        setupPortraitAppSection();
+        setupAppSection();
         setupDeckTileEditor();
         findViewById(R.id.deckNowPlaying).setOnClickListener(view -> showTab(PAGE_MEDIA));
         pcEndpointInput = findViewById(R.id.pcEndpointInput);
@@ -285,17 +262,16 @@ public class MainActivity extends Activity {
         backgroundBrightnessSeek = findViewById(R.id.backgroundBrightnessSeek);
         panelTransparencySeek = findViewById(R.id.panelTransparencySeek);
         deckEditToggleButton = findViewById(R.id.deckEditToggleButton);
-        findViewById(R.id.deckEditResetButton).setOnClickListener(view -> resetLandscapeAppOrder());
+        findViewById(R.id.deckEditResetButton).setOnClickListener(view -> {
+            getSharedPreferences(PREFS_VISUAL, MODE_PRIVATE).edit().remove("deck_tile_layout").apply();
+            recreate();
+        });
         deckEditToggleButton.setOnClickListener(view -> setDeckEditMode(!deckEditMode));
         setupVisualSettings();
         loadPairedEndpoint();
         handlePairIntent(getIntent());
         updatePairingGateVisibility();
 
-        if (savedInstanceState != null) {
-            moreAppsExpanded = savedInstanceState.getBoolean(STATE_MORE_APPS, false);
-        }
-        applyMoreAppsState();
         int initialPage = savedInstanceState == null
                 ? PAGE_DECK : savedInstanceState.getInt(STATE_CURRENT_PAGE, PAGE_DECK);
         showTab(initialPage);
@@ -306,21 +282,8 @@ public class MainActivity extends Activity {
         findViewById(R.id.deckShot).setOnClickListener(view -> launch("screenshot"));
         findViewById(R.id.deckPlayPause).setOnClickListener(view -> launch("play_pause"));
 
-        bindAppTile(R.id.key1, "tlauncher");
-        bindAppTile(R.id.key2, "obs");
         findViewById(R.id.obsLaunchButton).setOnClickListener(view -> launch("obs"));
-        bindAppTile(R.id.key3, "firefox");
-        findViewById(R.id.key4).setOnClickListener(view -> launch("screenshot"));
-        findViewById(R.id.key5).setOnClickListener(view -> checkStatus());
-        bindAppTile(R.id.key6, "terminal");
-        bindAppTile(R.id.key7, "vscode");
-        bindAppTile(R.id.key8, "discord");
         findViewById(R.id.discordLaunchButton).setOnClickListener(view -> launch("discord"));
-        bindAppTile(R.id.keySteam, "steam");
-        bindAppTile(R.id.keySpotify, "spotify");
-        bindAppTile(R.id.key9, "youtube_music");
-        bindAppTile(R.id.key10, "obsidian");
-        bindAppTile(R.id.key11, "github");
         findViewById(R.id.key13).setOnClickListener(view -> confirmShutdown());
         findViewById(R.id.key14).setOnClickListener(view -> launch("wake"));
         findViewById(R.id.key15).setOnClickListener(view -> launch("t3code"));
@@ -330,12 +293,6 @@ public class MainActivity extends Activity {
         findViewById(R.id.key21).setOnClickListener(view -> launch("seek_forward"));
         findViewById(R.id.key22).setOnClickListener(view -> launch("volume_up"));
         findViewById(R.id.key23).setOnClickListener(view -> launch("volume_mute"));
-        bindAppTile(R.id.key24, "youtube");
-        bindAppTile(R.id.key25, "wallpaper_engine");
-        findViewById(R.id.moreAppsButton).setOnClickListener(view -> {
-            moreAppsExpanded = !moreAppsExpanded;
-            applyMoreAppsState();
-        });
         deckRunningAppsList = findViewById(R.id.deckRunningAppsList);
         findViewById(R.id.deckRunningAppsRefresh).setOnClickListener(view -> refreshDeckRunningApps());
         refreshDeckRunningApps();
@@ -466,100 +423,39 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void setupLandscapeAppSlots() {
-        landAppButtons = new ImageButton[LAND_APP_BUTTON_IDS.length];
-        for (int i = 0; i < LAND_APP_BUTTON_IDS.length; i++) {
-            landAppButtons[i] = landscapeDeck == null ? null : landscapeDeck.findViewById(LAND_APP_BUTTON_IDS[i]);
-        }
-        String saved = getSharedPreferences(PREFS_VISUAL, MODE_PRIVATE).getString(PREF_LAND_APP_ORDER, "");
-        landAppOrder = saved.isEmpty() ? DEFAULT_LAND_APP_ORDER.clone() : saved.split(",");
-        if (landAppOrder.length != DEFAULT_LAND_APP_ORDER.length) landAppOrder = DEFAULT_LAND_APP_ORDER.clone();
-        bindLandscapeAppSlots();
-    }
+    private void setupAppSection() {
+        boolean landscape = hasLandscapeDeck && isLandscapeOrientation();
+        LinearLayout group = landscape ? landscapeDeck.findViewById(R.id.landAppsGroup)
+                : findViewById(R.id.portraitAddedAppsContainer);
+        Button add = new Button(this);
+        add.setText(R.string.add_app_or_link);
+        add.setTextSize(14);
+        add.setAllCaps(false);
+        add.setTextColor(getColor(R.color.deck_amber));
+        add.setBackgroundResource(R.drawable.bg_deck_key_accent);
+        add.setOnClickListener(view -> openAddMenu());
+        group.addView(add, new LinearLayout.LayoutParams(-1, dp(48)));
 
-    private void setupAppSectionScrolling() {
-        if (landscapeDeck == null) return;
-        LinearLayout appsGroup = landscapeDeck.findViewById(R.id.landAppsGroup);
-        if (appsGroup == null || appsGroup.getChildCount() == 0) return;
-        appsGroup.post(() -> prepareVerticalAppSection(appsGroup));
-    }
-
-    private void setupPortraitAppSection() {
-        if (hasLandscapeDeck && isLandscapeOrientation()) return;
-        LinearLayout container = findViewById(R.id.portraitAddedAppsContainer);
-        if (container == null) return;
-        appScrollContent = container;
-        LinearLayout firstRow = new LinearLayout(this);
-        firstRow.setTag("dynamic-app-row");
-        firstRow.setOrientation(LinearLayout.HORIZONTAL);
-        firstRow.setGravity(Gravity.CENTER_VERTICAL);
-        firstRow.setPadding(dp(5), dp(5), dp(5), dp(5));
-        appScrollContent.addView(firstRow, new LinearLayout.LayoutParams(-1, dp(76)));
-        String saved = getSharedPreferences(PREFS_VISUAL, MODE_PRIVATE)
-                .getString(PREF_ADDED_APP_ACTIONS, "");
-        addedAppActions.clear();
-        if (!saved.isEmpty()) {
-            for (String item : saved.split(",")) {
-                if (!item.trim().isEmpty()) addedAppActions.add(item.trim());
-            }
-        }
-        for (String action : addedAppActions) appendAddedApp(action);
-        appendAddButton();
-        refreshAddedAppNames();
-    }
-
-    private void prepareVerticalAppSection(LinearLayout appsGroup) {
-        if (appsGroup.getChildCount() == 0 || appsGroup.getChildAt(0) instanceof ScrollView) return;
-        int rowCount = appsGroup.getChildCount();
-        int rowHeight = Math.max(dp(72), (appsGroup.getHeight() - dp(46)) / rowCount);
-        ArrayList<View> rows = new ArrayList<>();
-        while (appsGroup.getChildCount() > 0) {
-            rows.add(appsGroup.getChildAt(0));
-            appsGroup.removeViewAt(0);
-        }
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
-        scroll.setVerticalScrollBarEnabled(true);
         appScrollContent = new LinearLayout(this);
         appScrollContent.setOrientation(LinearLayout.VERTICAL);
-        scroll.addView(appScrollContent, new FrameLayout.LayoutParams(-1, -2));
-        Button addApp = new Button(this);
-        addApp.setTag("landscape-add-app-button");
-        addApp.setText(R.string.add_app_or_link);
-        addApp.setTextSize(12);
-        addApp.setAllCaps(false);
-        addApp.setTextColor(getColor(R.color.deck_amber));
-        addApp.setBackgroundResource(R.drawable.bg_deck_key_accent);
-        LinearLayout.LayoutParams addParams = new LinearLayout.LayoutParams(-1, dp(38));
-        addParams.setMargins(dp(3), dp(1), dp(3), dp(3));
-        appsGroup.addView(addApp, addParams);
-        addApp.setOnClickListener(view -> openAddMenu());
-        appsGroup.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
-        for (View row : rows) {
-            row.setLayoutParams(new LinearLayout.LayoutParams(-1, rowHeight));
-            appScrollContent.addView(row);
+        if (landscape) {
+            ScrollView scroll = new ScrollView(this);
+            scroll.addView(appScrollContent, new FrameLayout.LayoutParams(-1, -2));
+            group.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        } else {
+            group.addView(appScrollContent, new LinearLayout.LayoutParams(-1, -2));
         }
-        appScrollRow = null;
-        appTileWidth = Math.max(dp(72), appsGroup.getWidth() - dp(20));
         String saved = getSharedPreferences(PREFS_VISUAL, MODE_PRIVATE)
                 .getString(PREF_ADDED_APP_ACTIONS, "");
-        addedAppActions.clear();
-        if (!saved.isEmpty()) {
-            for (String item : saved.split(",")) {
-                if (!item.trim().isEmpty()) addedAppActions.add(item.trim());
-            }
+        for (String item : saved.split(",")) {
+            if (!item.trim().isEmpty()) addedAppActions.add(item.trim());
         }
         for (String action : addedAppActions) appendAddedApp(action);
-        appendAddButton();
         refreshAddedAppNames();
     }
 
     private void appendAddedApp(String action) {
         if (appScrollContent == null || action == null || action.isEmpty()) return;
-        Button addButton = appScrollContent.findViewWithTag("add-app-button");
-        if (addButton != null && addButton.getParent() instanceof LinearLayout) {
-            ((LinearLayout) addButton.getParent()).removeView(addButton);
-        }
         LinearLayout row = lastDynamicAppRowWithSpace();
         if (row == null) row = newDynamicAppRow();
         LinearLayout tile = new LinearLayout(this);
@@ -620,7 +516,6 @@ public class MainActivity extends Activity {
             return true;
         });
         deckIcons.bind(icon, action.startsWith("link:") ? customLinkUrl(action) : action);
-        appendAddButton();
     }
 
     private final DeckIcons deckIcons = new DeckIcons((server, path) -> {
@@ -628,26 +523,6 @@ public class MainActivity extends Activity {
         addAuthorization(connection, server, endpointPortFor(server));
         return connection;
     });
-
-    private void appendAddButton() {
-        if (landscapeDeck != null && isLandscapeOrientation()
-                && landscapeDeck.findViewWithTag("landscape-add-app-button") != null) return;
-        if (appScrollContent == null || appScrollContent.findViewWithTag("add-app-button") != null) return;
-        LinearLayout row = lastDynamicAppRowWithSpace();
-        if (row == null) row = newDynamicAppRow();
-        Button add = new Button(this);
-        add.setTag("add-app-button");
-        add.setText("+");
-        add.setTextSize(26);
-        add.setTextColor(getColor(R.color.deck_amber));
-        add.setAllCaps(false);
-        add.setContentDescription("Uygulama ekle");
-        add.setBackgroundResource(R.drawable.bg_deck_key_accent);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -1, 1f);
-        params.setMargins(dp(4), dp(4), dp(8), dp(4));
-        row.addView(add, params);
-        add.setOnClickListener(view -> openAddMenu());
-    }
 
     private void openAddMenu() {
         String[] options = {
@@ -771,13 +646,6 @@ public class MainActivity extends Activity {
         });
     }
 
-    private LinearLayout lastDynamicAppRow() {
-        if (appScrollContent == null || appScrollContent.getChildCount() == 0) return null;
-        View last = appScrollContent.getChildAt(appScrollContent.getChildCount() - 1);
-        return last instanceof LinearLayout && "dynamic-app-row".equals(last.getTag())
-                ? (LinearLayout) last : null;
-    }
-
     private LinearLayout lastDynamicAppRowWithSpace() {
         if (appScrollContent == null) return null;
         for (int i = appScrollContent.getChildCount() - 1; i >= 0; i--) {
@@ -796,10 +664,7 @@ public class MainActivity extends Activity {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(5), dp(5), dp(5), dp(5));
-        int rowHeight = appScrollContent.getChildCount() > 0
-                ? appScrollContent.getChildAt(0).getHeight() : 0;
-        if (rowHeight <= 0) rowHeight = dp(76);
-        appScrollContent.addView(row, new LinearLayout.LayoutParams(-1, rowHeight));
+        appScrollContent.addView(row, new LinearLayout.LayoutParams(-1, dp(80)));
         return row;
     }
 
@@ -923,7 +788,7 @@ public class MainActivity extends Activity {
     }
 
     private void refreshAddedAppNames() {
-        if (addedAppActions.isEmpty()) return;
+        if (addedAppActions.stream().noneMatch(a -> a.startsWith("installed:"))) return;
         actionExecutor.execute(() -> {
             try {
                 JSONArray apps = readJson("/apps").optJSONArray("apps");
@@ -963,13 +828,14 @@ public class MainActivity extends Activity {
     private void removeAddedApp(String action) {
         addedAppActions.remove(action);
         if (appScrollContent != null) {
-            for (int r = 0; r < appScrollContent.getChildCount(); r++) {
+            for (int r = appScrollContent.getChildCount() - 1; r >= 0; r--) {
                 View row = appScrollContent.getChildAt(r);
                 if (!(row instanceof ViewGroup)) continue;
                 for (int i = ((ViewGroup) row).getChildCount() - 1; i >= 0; i--) {
                     View child = ((ViewGroup) row).getChildAt(i);
                     if (action.equals(child.getTag())) ((ViewGroup) row).removeViewAt(i);
                 }
+                if (((ViewGroup) row).getChildCount() == 0) appScrollContent.removeViewAt(r);
             }
         }
         SharedPreferences prefs = getSharedPreferences(PREFS_VISUAL, MODE_PRIVATE);
@@ -1117,74 +983,9 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void bindLandscapeAppSlots() {
-        if (landAppButtons == null) return;
-        for (int slot = 0; slot < landAppButtons.length; slot++) {
-            ImageButton button = landAppButtons[slot];
-            if (button == null) continue;
-            final int index = slot;
-            int appIndex = appIndexForAction(landAppOrder[slot]);
-            if (appIndex < 0) appIndex = slot;
-            button.setImageResource(LAND_APP_DRAWABLES[appIndex]);
-            deckIcons.bind(button, landAppOrder[slot]);
-            button.setContentDescription(landAppOrder[slot]);
-            button.setTag(index);
-            button.setOnClickListener(view -> {
-                if (!deckEditMode) launch(landAppOrder[index]);
-            });
-            button.setOnLongClickListener(view -> {
-                if (!deckEditMode) return false;
-                ClipData data = ClipData.newPlainText("deck-slot", String.valueOf(index));
-                view.startDragAndDrop(data, new View.DragShadowBuilder(view), view, 0);
-                return true;
-            });
-            button.setOnDragListener((view, event) -> {
-                switch (event.getAction()) {
-                    case DragEvent.ACTION_DRAG_STARTED: return event.getClipDescription() != null;
-                    case DragEvent.ACTION_DRAG_ENTERED: view.setAlpha(0.45f); return true;
-                    case DragEvent.ACTION_DRAG_EXITED: view.setAlpha(1f); return true;
-                    case DragEvent.ACTION_DROP:
-                        view.setAlpha(1f);
-                        int from = Integer.parseInt(event.getClipData().getItemAt(0).getText().toString());
-                        int to = (Integer) view.getTag();
-                        if (from != to) {
-                            String swap = landAppOrder[from]; landAppOrder[from] = landAppOrder[to]; landAppOrder[to] = swap;
-                            saveLandscapeAppOrder();
-                            bindLandscapeAppSlots();
-                        }
-                        return true;
-                    case DragEvent.ACTION_DRAG_ENDED: view.setAlpha(1f); return true;
-                    default: return true;
-                }
-            });
-        }
-    }
-
-    private int appIndexForAction(String action) {
-        for (int i = 0; i < DEFAULT_LAND_APP_ORDER.length; i++) {
-            if (DEFAULT_LAND_APP_ORDER[i].equals(action)) return i;
-        }
-        return -1;
-    }
-
-    private void saveLandscapeAppOrder() {
-        getSharedPreferences(PREFS_VISUAL, MODE_PRIVATE).edit()
-                .putString(PREF_LAND_APP_ORDER, String.join(",", landAppOrder)).apply();
-    }
-
-    private void resetLandscapeAppOrder() {
-        landAppOrder = DEFAULT_LAND_APP_ORDER.clone();
-        saveLandscapeAppOrder();
-        bindLandscapeAppSlots();
-        setActionStatus("Deck varsayılan düzene döndü");
-    }
-
     private void setDeckEditMode(boolean enabled) {
         deckEditMode = enabled;
         if (deckEditToggleButton != null) deckEditToggleButton.setText(enabled ? "Düzenleme açık" : "Deck düzenle");
-        if (landAppButtons != null) {
-            for (ImageButton button : landAppButtons) if (button != null) button.setAlpha(enabled ? 0.82f : 1f);
-        }
         for (View tile : deckTileViews.values()) tile.setAlpha(enabled ? 0.92f : 1f);
     }
 
@@ -1226,37 +1027,6 @@ public class MainActivity extends Activity {
         findViewById(R.id.navMedia).setOnClickListener(view -> showTab(PAGE_MEDIA));
         findViewById(R.id.navControl).setOnClickListener(view -> showTab(PAGE_CONTROL));
         findViewById(R.id.navPc).setOnClickListener(view -> showTab(PAGE_PC));
-    }
-
-    private void applyMoreAppsState() {
-        findViewById(R.id.appGridMore).setVisibility(moreAppsExpanded ? View.VISIBLE : View.GONE);
-        ((Button) findViewById(R.id.moreAppsButton)).setText(
-                moreAppsExpanded ? R.string.apps_less : R.string.apps_all);
-    }
-
-    private void bindAppTile(int id, String action) {
-        Button button = findViewById(id);
-        button.setOnClickListener(view -> launch(action));
-        if (!hasLandscapeDeck || !isLandscapeOrientation()) deckIcons.bind(button, action);
-    }
-
-    private void compactAppTiles() {
-        int[] tileIds = {
-                R.id.key1, R.id.key2, R.id.key3, R.id.key4, R.id.key5,
-                R.id.key6, R.id.key7, R.id.key8, R.id.key9, R.id.key10,
-                R.id.key11, R.id.keySteam, R.id.keySpotify, R.id.key24, R.id.key25
-        };
-        for (int id : tileIds) {
-            Button tile = findViewById(id);
-            android.graphics.drawable.Drawable icon = tile.getCompoundDrawables()[1];
-            if (icon != null) {
-                icon.setBounds(0, 0, dp(34), dp(34));
-                tile.setCompoundDrawables(null, icon, null, null);
-            }
-            tile.setCompoundDrawablePadding(dp(5));
-            tile.setPadding(dp(4), dp(8), dp(4), dp(6));
-            tile.setTextSize(12);
-        }
     }
 
     private boolean isLandscapeOrientation() {
@@ -1313,8 +1083,6 @@ public class MainActivity extends Activity {
         bindLandClick(R.id.landBtnVolUp, () -> launch("volume_up"));
         bindLandClick(R.id.landBtnPower, this::confirmShutdown);
 
-        setupLandscapeAppSlots();
-        setupAppSectionScrolling();
 
         bindLandClick(R.id.landNavMedia, () -> showTab(PAGE_MEDIA));
         bindLandClick(R.id.landNavControl, () -> showTab(PAGE_CONTROL));
@@ -1514,7 +1282,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onSaveInstanceState(Bundle outState) {
         outState.putInt(STATE_CURRENT_PAGE, currentPage);
-        outState.putBoolean(STATE_MORE_APPS, moreAppsExpanded);
         super.onSaveInstanceState(outState);
     }
 

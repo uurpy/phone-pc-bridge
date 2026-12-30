@@ -125,7 +125,7 @@
     <string name="action_steam">Steam</string>
     <string name="action_spotify">Spotify</string>
     <string name="action_browser">Tarayıcı</string>
-    <string name="add_app_or_link">+ Uygulama / Link Ekle</string>
+    <string name="add_app_or_link">+ Uygulama veya link ekle</string>
     <string name="add_menu_title">Deck’e ne eklemek istiyorsun?</string>
     <string name="add_menu_pc_app">PC’den uygulama / oyun ekle</string>
     <string name="add_menu_custom_link">Özel link / kısayol ekle</string>

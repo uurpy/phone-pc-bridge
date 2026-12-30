@@ -6,8 +6,8 @@ Windows PC ile Android telefon arasında doğrudan yerel ağ köprüsü kuran uz
 
 - **QR Eşleşmesi:** PC uygulamasındaki pencere ve `/pair` sayfası yerel ağ arayüzleri için çevrimdışı QR kodları üretir. Android uygulamasındaki **QR Tara** düğmesi veya telefon kamerası (`phonepcbridge://pair?...`) ile tek taramada eşleşir.
 - **Ağda Açık Uygulama Keşfi:** Android uygulamasındaki **Ağda bul** düğmesi UDP `8766` üzerinden aynı ağdaki açık PC Bridge sunucularını bulur; birden fazla PC açıksa seçim listesi sunar.
-- **Oyun, Uygulama ve Özel Link Ekleme:** `+` düğmesiyle Steam oyunları, Masaüstü ve Başlat Menüsü kısayolları aranarak eklenebilir. Ayrıca özel link / protokol kısayolları (`https://music.youtube.com`, `https://open.spotify.com`, `steam://`, `spotify:` vb.) doğrudan telefondan tanımlanabilir; web kısayolları Windows varsayılan tarayıcısında açılır. Uzun basarak kaldırılabilir.
-- **Uzak Kontrol:** Deck kısayolları (Steam, Spotify, YouTube Music, YouTube, Discord, OBS, VS Code, Terminal vb.), medya kontrolü, ses mikseri, fare & klavye, PC sistem durumu (CPU/RAM/mikrofon), açık pencereler ve OBS WebSocket sahne geçişi.
+- **Uygulamalar** bölümü ilk kurulumda boş gelir. **+ Uygulama veya link ekle** düğmesiyle Steam oyunları, Masaüstü ve Başlat Menüsü kısayolları aranarak eklenebilir. Ayrıca özel link / protokol kısayolları (`https://music.youtube.com`, `https://open.spotify.com`, `steam://`, `spotify:` vb.) doğrudan telefondan tanımlanabilir; web kısayolları Windows varsayılan tarayıcısında açılır. Uzun basarak kaldırılabilir.
+- **Uzak Kontrol:** Kendi eklediğiniz Deck kısayolları, medya kontrolü, ses mikseri, fare & klavye, PC sistem durumu (CPU/RAM/mikrofon), açık pencereler ve OBS WebSocket sahne geçişi.
 
 ## Kurulum
 
