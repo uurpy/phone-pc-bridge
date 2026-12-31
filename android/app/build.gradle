@@ -2,17 +2,37 @@ plugins {
     id 'com.android.application'
 }
 
+def signingProps = new Properties()
+def signingPropsFile = rootProject.file('local.properties')
+if (signingPropsFile.exists()) {
+    signingProps.load(signingPropsFile.newInputStream())
+}
+def signingValue = { String name ->
+    System.getenv(name) ?: signingProps.getProperty(name) ?: ''
+}
+
 android {
     namespace 'com.ugur.phonepclauncher'
     compileSdk 36
+
+    signingConfigs {
+        release {
+            def store = signingValue('BRIDGE_KEYSTORE')
+            if (store) {
+                storeFile file(store)
+                storePassword signingValue('BRIDGE_STORE_PASSWORD')
+                keyAlias signingValue('BRIDGE_KEY_ALIAS')
+                keyPassword signingValue('BRIDGE_KEY_PASSWORD')
+            }
+        }
+    }
 
     buildTypes {
         release {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
-            // Keep the existing signing identity for in-place upgrades.
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.release
         }
     }
 
@@ -20,8 +40,8 @@ android {
         applicationId "com.ugur.phonepcbridge"
         minSdk 26
         targetSdk 36
-        versionCode 13
-        versionName "1.7.0"
+        versionCode 14
+        versionName "1.8.0"
     }
 }
 

@@ -1,6 +1,6 @@
 [package]
 name = "phone-pc-bridge-server"
-version = "1.7.2"
+version = "1.8.0"
 edition = "2021"
 
 [[bin]]
@@ -31,3 +31,4 @@ windows = { version = "0.62.2", features = [
 
 [profile.release]
 opt-level = 3
+strip = "symbols"

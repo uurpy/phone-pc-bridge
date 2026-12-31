@@ -17,3 +17,5 @@ deploy-download.ps1
 server/phone-pc-bridge-rust.exe
 server/phone-pc-bridge-pc.zip
 
+
+target-win/
