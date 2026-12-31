@@ -980,6 +980,10 @@ fn open_url_action(raw: &str) -> ActionResult {
     Ok((200, json!({ "status": "opened", "url": url })))
 }
 
+fn ps_quote(value: &str) -> String {
+    value.replace('\'', "''")
+}
+
 fn screenshot(output_dir: &str) -> Result<(), String> {
     let dir = Path::new(output_dir);
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
@@ -990,32 +994,54 @@ fn screenshot(output_dir: &str) -> Result<(), String> {
     let output_file = dir.join(format!("screenshot-{secs}.png"));
     let script_file = dir.join("capture-screen.ps1");
     let script = format!(
-        "Add-Type -AssemblyName System.Windows.Forms\n\
+        "$ErrorActionPreference = 'Stop'\n\
+         Add-Type -AssemblyName System.Windows.Forms\n\
          Add-Type -AssemblyName System.Drawing\n\
-         $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds\n\
-         $bitmap = New-Object System.Drawing.Bitmap($bounds.Width, $bounds.Height)\n\
+         try {{\n\
+           $dpiCode = @'\n\
+using System;\n\
+using System.Runtime.InteropServices;\n\
+public static class PpcDpi {{\n\
+  [DllImport(\"user32.dll\")] public static extern bool SetProcessDPIAware();\n\
+  [DllImport(\"shcore.dll\")] public static extern int SetProcessDpiAwareness(int value);\n\
+}}\n\
+'@\n\
+           Add-Type -TypeDefinition $dpiCode -ErrorAction SilentlyContinue\n\
+           try {{ [void][PpcDpi]::SetProcessDpiAwareness(2) }} catch {{ try {{ [void][PpcDpi]::SetProcessDPIAware() }} catch {{}} }}\n\
+         }} catch {{}}\n\
+         $vs = [System.Windows.Forms.SystemInformation]::VirtualScreen\n\
+         $bitmap = New-Object System.Drawing.Bitmap($vs.Width, $vs.Height)\n\
          $graphics = [System.Drawing.Graphics]::FromImage($bitmap)\n\
-         $graphics.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)\n\
+         $graphics.CopyFromScreen([System.Drawing.Point]::new($vs.Left, $vs.Top), [System.Drawing.Point]::Empty, $vs.Size)\n\
          $graphics.Dispose()\n\
-         $bitmap.Save('{file}', [System.Drawing.Imaging.ImageFormat]::Png)\n\
+         $dir = '{folder}'\n\
+         $file = '{file}'\n\
+         [void][System.IO.Directory]::CreateDirectory($dir)\n\
+         $bitmap.Save($file, [System.Drawing.Imaging.ImageFormat]::Png)\n\
          $bitmap.Dispose()\n\
-         Start-Process '{folder}'\n",
-        file = output_file.to_string_lossy(),
-        folder = dir.to_string_lossy(),
+         Start-Process -FilePath $dir\n",
+        file = ps_quote(&output_file.to_string_lossy()),
+        folder = ps_quote(&dir.to_string_lossy()),
     );
     std::fs::write(&script_file, script).map_err(|e| e.to_string())?;
-    spawn_command(
-        silent_command("powershell.exe")
-            .args([
-                "-NoProfile",
-                "-WindowStyle",
-                "Hidden",
-                "-ExecutionPolicy",
-                "Bypass",
-                "-File",
-            ])
-            .arg(&script_file),
-    )
+    let status = silent_command("powershell.exe")
+        .args([
+            "-NoProfile",
+            "-Sta",
+            "-WindowStyle",
+            "Hidden",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+        ])
+        .arg(&script_file)
+        .status()
+        .map_err(|e| e.to_string())?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!("Ekran g\u{00F6}r\u{00FC}nt\u{00FC}s\u{00FC} al\u{0131}namad\u{0131} ({status})"))
+    }
 }
 
 type ActionResult = Result<(u16, Value), (u16, String)>;
