@@ -21,7 +21,7 @@ Windows PC ile Android telefon arasında doğrudan yerel ağ köprüsü kuran uz
 
 1.5.0 sürümünden itibaren uygulama açıldığında ve açıkken yaklaşık altı saatte bir GitHub üzerinden imzalı sürüm bilgisi alınır. Hesap gerekmez. Kontrol ve indirme için internet gerekir. Telefon ile bilgisayar arasındaki komutlar yerel ağda kalır.
 
-- **Android** uygulamayı kullanırken yeni sürümü bildirir. PC sekmesinden veya eşleştirme ekranından elle de kontrol edebilirsiniz. **Güncelle** seçeneğine dokunun. Android sorarsa PC Bridge için bu kaynaktan yüklemeye izin verin ve sistemin kurulum ekranında onaylayın.
+- **Android** uygulamayı kullanırken yeni sürümü bildirir. 1.5.0 sürümünde **PC**, 1.6.0 ve sonrasında **Ayarlar** sekmesinden veya eşleştirme ekranından elle de kontrol edebilirsiniz. **Güncelle** seçeneğine dokunun. Android sorarsa PC Bridge için bu kaynaktan yüklemeye izin verin ve sistemin kurulum ekranında onaylayın.
 - **Windows** yeni sürümü sistem tepsisinden bildirir. **Güncelle** düğmesi paketi indirir, imzalı sürüm bilgisindeki dosya özetiyle karşılaştırır ve uygulamayı aynı konumdan yeniden başlatır. Önceki sürüm aynı klasörde yedeklenir. Uygulamayı yazma izniniz olan sabit bir klasörde tutun.
 - **Windows ile başlat** düğmesi geçerli Windows kullanıcısının oturum açma ayarını değiştirir. Açıkken eşleşmiş bilgisayarda uygulama sistem tepsisinde başlar. Dosyayı taşırsanız ayarı yeni konumdan yeniden açın.
 
@@ -43,6 +43,13 @@ Dosyanın adı, konumu veya portu değişirse tekrar onay gerekebilir. Güncelle
 ### İsteğe Bağlı `actions.json` Özelleştirmesi
 
 Uygulama varsayılan olarak `%APPDATA%`, `%LOCALAPPDATA%` ve `%USERPROFILE%` ortam değişkenlerini kullanan gömülü bir yapılandırma ile çalışır. İsterseniz `phone-pc-bridge.exe` yanına kendi `actions.json` dosyanızı koyup kısayolları veya **PC Uyandır** (`wake`) için kendi MAC adresinizi tanımlayabilirsiniz.
+
+## Telefon ve tablet
+
+- **PC** işlemci, bellek ve güç kontrollerini gösterir. Boş bellek ve mikrofonlar için **Ayrıntıları göster** seçeneğini kullanın.
+- **Ayarlar** sekmesinde bağlantı, eşleştirme, görünüm ve güncelleme seçenekleri bulunur. Yatay Deck’te dişli simgesine dokunun.
+- **Kontrol** sekmesinde tek parmakla dokunarak sol tıklayın. İki parmakla dokunarak sağ tıklayın veya iki parmakla sürükleyerek kaydırın. Klasik düğmeler için **Fare düğmelerini göster** seçeneğini açın.
+- Uygulama iki yönde de tam ekran çalışır. Sistem çubuklarını geçici olarak göstermek için ekranın kenarından içeri kaydırın.
 
 ## Pencereler ve görünüm
 

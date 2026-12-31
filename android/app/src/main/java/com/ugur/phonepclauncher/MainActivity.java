@@ -21,6 +21,10 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.speech.RecognizerIntent;
 import android.view.MotionEvent;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+import androidx.core.view.ViewCompat;
 import android.view.DragEvent;
 import android.view.Gravity;
 import android.view.GestureDetector;
@@ -78,8 +82,9 @@ public class MainActivity extends Activity {
     private static final int PAGE_MEDIA = 2;
     private static final int PAGE_CONTROL = 3;
     private static final int PAGE_PC = 4;
+    private static final int PAGE_SETTINGS = 5;
     private static final int[] SWIPE_PAGE_ORDER = {
-            PAGE_DECK, PAGE_MEDIA, PAGE_CONTROL, PAGE_PC
+            PAGE_DECK, PAGE_MEDIA, PAGE_CONTROL, PAGE_PC, PAGE_SETTINGS
     };
     private static final String STATE_CURRENT_PAGE = "current_page";
     private static final String PREFS_CONNECTION = "connection";
@@ -238,7 +243,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
-        applyInsets(findViewById(R.id.appRoot));
+        setupFullscreen(this, findViewById(R.id.appRoot));
 
         statusText = findViewById(R.id.statusText);
         nowPlayingText = findViewById(R.id.nowPlayingText);
@@ -285,6 +290,7 @@ public class MainActivity extends Activity {
         });
         deckEditToggleButton.setOnClickListener(view -> setDeckEditMode(!deckEditMode));
         improveTextContrast(findViewById(R.id.pageContent));
+        if (landscapeDeck != null) improveTextContrast(landscapeDeck);
         setupVisualSettings();
         loadPairedEndpoint();
         updatePairingGateVisibility();
@@ -336,15 +342,46 @@ public class MainActivity extends Activity {
 
     }
 
-    static void applyInsets(View root) {
-        if (android.os.Build.VERSION.SDK_INT < 35) return;
-        root.setOnApplyWindowInsetsListener((view, insets) -> {
-            android.graphics.Insets safe = insets.getInsets(android.view.WindowInsets.Type.systemBars()
-                    | android.view.WindowInsets.Type.displayCutout() | android.view.WindowInsets.Type.ime());
-            view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+    static void setupFullscreen(android.app.Activity activity, View root) {
+        android.view.Window window = activity.getWindow();
+        WindowCompat.setDecorFitsSystemWindows(window, false);
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            WindowManager.LayoutParams attrs = window.getAttributes();
+            attrs.layoutInDisplayCutoutMode = android.os.Build.VERSION.SDK_INT >= 30
+                    ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                    : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            window.setAttributes(attrs);
+        }
+        // Keep the background edge-to-edge. Reserve only real cutouts and the open keyboard.
+        ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
+            androidx.core.graphics.Insets safe = insets.getInsets(
+                    WindowInsetsCompat.Type.displayCutout() | WindowInsetsCompat.Type.ime());
+            if (view.getId() == R.id.appRoot) {
+                ViewGroup group = (ViewGroup) view;
+                for (int i = 0; i < group.getChildCount(); i++) {
+                    View child = group.getChildAt(i);
+                    if (child.getId() != R.id.customWallpaper && child.getId() != R.id.actionText)
+                        child.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+                }
+            } else {
+                view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+            }
             return insets;
         });
-        root.requestApplyInsets();
+        hideSystemBars(activity);
+        ViewCompat.requestApplyInsets(root);
+    }
+
+    static void hideSystemBars(android.app.Activity activity) {
+        android.view.Window window = activity.getWindow();
+        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
+        controller.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        controller.hide(WindowInsetsCompat.Type.systemBars());
+    }
+
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused) hideSystemBars(this);
     }
 
     private void setupVisualSettings() {
@@ -579,6 +616,7 @@ public class MainActivity extends Activity {
         caption.setText(label);
         caption.setTextSize(10);
         caption.setTextColor(getColor(R.color.deck_text));
+        caption.setShadowLayer(dp(3), 0, dp(1), 0xFF000000);
         caption.setGravity(Gravity.CENTER);
         caption.setMaxLines(2);
         caption.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -1187,6 +1225,7 @@ public class MainActivity extends Activity {
         findViewById(R.id.navDeck).setOnClickListener(view -> showTab(PAGE_DECK));
         findViewById(R.id.navMedia).setOnClickListener(view -> showTab(PAGE_MEDIA));
         findViewById(R.id.navControl).setOnClickListener(view -> showTab(PAGE_CONTROL));
+        findViewById(R.id.navSettings).setOnClickListener(view -> showTab(PAGE_SETTINGS));
         findViewById(R.id.navPc).setOnClickListener(view -> showTab(PAGE_PC));
     }
 
@@ -1247,6 +1286,7 @@ public class MainActivity extends Activity {
 
         bindLandClick(R.id.landNavMedia, () -> showTab(PAGE_MEDIA));
         bindLandClick(R.id.landNavControl, () -> showTab(PAGE_CONTROL));
+        bindLandClick(R.id.landNavSettings, () -> showTab(PAGE_SETTINGS));
         bindLandClick(R.id.landNavPc, () -> showTab(PAGE_PC));
         bindLandClick(R.id.landBtnRunningApps, this::showLandRunningApps);
         bindLandClick(R.id.landRunningAppsRefresh, this::refreshDeckRunningApps);
@@ -1327,7 +1367,7 @@ public class MainActivity extends Activity {
     }
 
     private void showTab(int page) {
-        if (page < PAGE_DECK || page > PAGE_PC) {
+        if (page < PAGE_DECK || page > PAGE_SETTINGS) {
             page = PAGE_DECK;
         }
         if (keyboardInput != null && page != PAGE_CONTROL) hideKeyboardInput();
@@ -1347,6 +1387,7 @@ public class MainActivity extends Activity {
             findViewById(R.id.tabDeck).setVisibility(page == PAGE_DECK ? View.VISIBLE : View.GONE);
             findViewById(R.id.tabMedia).setVisibility(page == PAGE_MEDIA ? View.VISIBLE : View.GONE);
             findViewById(R.id.tabControl).setVisibility(page == PAGE_CONTROL ? View.VISIBLE : View.GONE);
+            findViewById(R.id.tabSettings).setVisibility(page == PAGE_SETTINGS ? View.VISIBLE : View.GONE);
             findViewById(R.id.tabPc).setVisibility(page == PAGE_PC ? View.VISIBLE : View.GONE);
         }
 
@@ -1359,6 +1400,7 @@ public class MainActivity extends Activity {
         updateBottomNavItem(R.id.navDeck, R.id.navDeckIcon, R.id.navDeckLabel, page == PAGE_DECK);
         updateBottomNavItem(R.id.navMedia, R.id.navMediaIcon, R.id.navMediaLabel, page == PAGE_MEDIA);
         updateBottomNavItem(R.id.navControl, R.id.navControlIcon, R.id.navControlLabel, page == PAGE_CONTROL);
+        updateBottomNavItem(R.id.navSettings, R.id.navSettingsIcon, R.id.navSettingsLabel, page == PAGE_SETTINGS);
         updateBottomNavItem(R.id.navPc, R.id.navPcIcon, R.id.navPcLabel, page == PAGE_PC);
 
         pageTitle.setText(getString(pageTitleResource(page)));
@@ -1411,6 +1453,7 @@ public class MainActivity extends Activity {
         switch (page) {
             case PAGE_MEDIA: return R.string.nav_media;
             case PAGE_CONTROL: return R.string.nav_control;
+            case PAGE_SETTINGS: return R.string.nav_settings;
             case PAGE_PC: return R.string.nav_pc;
             default: return R.string.nav_deck;
         }
@@ -1443,7 +1486,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onSaveInstanceState(Bundle outState) {
         outState.putInt(STATE_CURRENT_PAGE, currentPage);
-        outState.putInt("pcMode", pcMode);
+        outState.putInt("settingsMode", settingsMode);
+        outState.putBoolean("details", findViewById(R.id.systemDetails).getVisibility() == View.VISIBLE);
         outState.putInt("controlMode", controlMode);
         super.onSaveInstanceState(outState);
     }
@@ -2179,17 +2223,25 @@ public class MainActivity extends Activity {
         });
     }
 
-    private int pcMode, controlMode;
+    private int settingsMode, controlMode;
 
     private void setupModes(Bundle state) {
         if (state != null) {
-            pcMode = state.getInt("pcMode", 0);
+            settingsMode = state.getInt("settingsMode", 0);
             controlMode = state.getInt("controlMode", 0);
         }
         bindModes(new int[]{R.id.modePad, R.id.modeKeys},
                 new int[]{R.id.sectionMouse, R.id.sectionKeyboard}, controlMode, true);
-        bindModes(new int[]{R.id.pcStatus, R.id.pcConnect, R.id.pcVisual},
-                new int[]{R.id.pcOverview, R.id.pairingPanel, R.id.appearancePanel}, pcMode, false);
+        bindModes(new int[]{R.id.pcConnect, R.id.pcVisual},
+                new int[]{R.id.pairingPanel, R.id.appearancePanel}, settingsMode, false);
+        Button details = findViewById(R.id.showSystemDetails);
+        View panel = findViewById(R.id.systemDetails);
+        details.setOnClickListener(v -> {
+            boolean opening = panel.getVisibility() != View.VISIBLE;
+            panel.setVisibility(opening ? View.VISIBLE : View.GONE);
+            details.setText(opening ? "Ayrıntıları gizle" : "Ayrıntıları göster");
+        });
+        if (state != null && state.getBoolean("details")) details.performClick();
         Button toggle = findViewById(R.id.moreMouse);
         View buttons = findViewById(R.id.mouseButtons);
         SharedPreferences prefs = getSharedPreferences(PREFS_VISUAL, MODE_PRIVATE);
@@ -2217,7 +2269,7 @@ public class MainActivity extends Activity {
                 if (control) {
                     controlMode = selected;
                     if (selected == 0) hideKeyboardInput();
-                } else pcMode = selected;
+                } else settingsMode = selected;
                 showMode(ids, panels, selected);
                 rootScroll.scrollTo(0, 0);
             });
@@ -2367,7 +2419,11 @@ public class MainActivity extends Activity {
                         json.optDouble("ramUsedGb", 0), json.optDouble("ramTotalGb", 0)
                 );
                 ramProgress.setProgress(ramValue);
-                ramText.setText(ramDetail);
+                ramText.setText(getString(R.string.percent_value, ramValue));
+                double freeGb = Math.max(0, json.optDouble("ramTotalGb") - json.optDouble("ramUsedGb"));
+                TextView memory = findViewById(R.id.memoryDetail);
+                memory.setText(String.format(java.util.Locale.getDefault(),
+                        "Kullanılan bellek   %s\nBoş bellek   %.1f GB", ramDetail, freeGb));
                 if (landRamBar != null) landRamBar.setProgress(ramValue);
                 if (landRamText != null) landRamText.setText(getString(R.string.percent_value, ramValue));
                 if (landRamDetailText != null) landRamDetailText.setText(ramDetail + " bellek kullanımda");

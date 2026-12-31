@@ -70,8 +70,13 @@ public class QrScannerActivity extends Activity implements SurfaceHolder.Callbac
         root.addView(cancel, cancelParams);
 
         setContentView(root);
-        MainActivity.applyInsets(root);
+        MainActivity.setupFullscreen(this, root);
         surfaceView.getHolder().addCallback(this);
+    }
+
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused) MainActivity.hideSystemBars(this);
     }
 
     @Override

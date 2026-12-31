@@ -212,4 +212,5 @@
     <string name="background_image_selected_status">Telefondan seçilen görsel</string>
     <string name="background_picker_unavailable">Telefonda görsel seçici açılamadı.</string>
     <string name="background_image_load_failed">Bu görsel açılamadı. Başka bir resim seç.</string>
+    <string name="nav_settings">Ayarlar</string>
 </resources>
