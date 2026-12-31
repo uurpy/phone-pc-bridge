@@ -26,7 +26,7 @@
     <string name="section_mouse">PC KONTROL</string>
     <string name="section_pc_control">FARE</string>
     <string name="mouse_hint">Yüzeye dokunup sürükle; imleç PC\'de hareket eder.</string>
-    <string name="mouse_touchpad_label">Dokunmatik yüzey</string>
+    <string name="mouse_touchpad_label">Dokunmatik yüzey. İmleci hareket ettirmek için sürükle. Sol tık için dokun, sağ tık için iki parmakla dokun.</string>
     <string name="mouse_left_click">Sol tık</string>
     <string name="mouse_right_click">Sağ tık</string>
     <string name="mouse_scroll_up">Kaydır ↑</string>
@@ -212,4 +212,5 @@
     <string name="background_image_selected_status">Telefondan seçilen görsel</string>
     <string name="background_picker_unavailable">Telefonda görsel seçici açılamadı.</string>
     <string name="background_image_load_failed">Bu görsel açılamadı. Başka bir resim seç.</string>
+    <string name="nav_settings">Ayarlar</string>
 </resources>

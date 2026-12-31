@@ -173,6 +173,11 @@
                                 android:progressBackgroundTint="#382F29"
                                 android:progressTint="@color/deck_amber"
                                 android:visibility="gone" />
+                            <TextView android:id="@+id/deckTime"
+                                android:layout_width="match_parent" android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp" android:textSize="11sp"
+                                android:fontFamily="monospace" android:textColor="#E6B393"
+                                android:visibility="gone" />
                         </LinearLayout>
 
                         <Button
@@ -672,6 +677,15 @@
                     android:orientation="vertical"
                     android:visibility="gone">
 
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:orientation="horizontal" android:layout_marginBottom="12dp"
+                        android:padding="4dp" android:background="@drawable/bg_segmented_container">
+                        <Button android:id="@+id/modePad" style="@style/ModeButton"
+                            android:text="Fare" />
+                        <Button android:id="@+id/modeKeys" style="@style/ModeButton"
+                            android:text="Klavye" />
+                    </LinearLayout>
+
                     <!-- Mouse & Keyboard -->
                     <LinearLayout
                         android:id="@+id/controlInputPanel"
@@ -687,41 +701,38 @@
                             android:orientation="vertical"
                             android:padding="14dp">
 
-                            <TextView
-                                style="@style/SectionHeading"
-                                android:text="@string/section_pc_control" />
-
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="3dp"
-                                android:text="@string/mouse_hint"
-                                android:textColor="@color/deck_muted"
-                                android:textSize="12sp" />
-
-                            <FrameLayout
-                                android:id="@+id/mousePanel"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="10dp">
-
-                                <View
-                                    android:id="@+id/mouseTouchpad"
-                                    android:layout_width="match_parent"
-                                    android:layout_height="180dp"
-                                    android:background="@drawable/bg_deck_key"
-                                    android:contentDescription="@string/mouse_touchpad_label" />
-
-                                <TextView
-                                    android:layout_width="match_parent"
-                                    android:layout_height="180dp"
-                                    android:gravity="center"
-                                    android:text="@string/mouse_touchpad_label"
-                                    android:textColor="@color/deck_muted"
-                                    android:textSize="13sp"
-                                    android:textStyle="bold" />
-                            </FrameLayout>
-
+                            <com.ugur.phonepclauncher.TouchSurface
+                                android:id="@+id/mouseTouchpad"
+                                android:layout_width="match_parent" android:layout_height="300dp"
+                                android:layout_marginBottom="12dp" android:focusable="true"
+                                android:contentDescription="@string/mouse_touchpad_label" />
+                            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                                android:gravity="center_vertical" android:orientation="horizontal" android:minHeight="32dp">
+                                <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                                    android:text="Tek dokunuş" android:textSize="13sp" android:textColor="@color/deck_muted" />
+                                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                    android:text="Sol tık" android:textSize="13sp" android:textStyle="bold" android:textColor="@color/deck_text" />
+                            </LinearLayout>
+                            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                                android:gravity="center_vertical" android:orientation="horizontal" android:minHeight="32dp">
+                                <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                                    android:text="İki parmakla dokun" android:textSize="13sp" android:textColor="@color/deck_muted" />
+                                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                    android:text="Sağ tık" android:textSize="13sp" android:textStyle="bold" android:textColor="@color/deck_text" />
+                            </LinearLayout>
+                            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                                android:gravity="center_vertical" android:orientation="horizontal" android:minHeight="32dp">
+                                <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                                    android:text="İki parmakla sürükle" android:textSize="13sp" android:textColor="@color/deck_muted" />
+                                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                    android:text="Kaydır" android:textSize="13sp" android:textStyle="bold" android:textColor="@color/deck_text" />
+                            </LinearLayout>
+                            <Button android:id="@+id/moreMouse" style="@style/DeckKey"
+                                android:layout_width="match_parent" android:layout_height="48dp"
+                                android:layout_marginTop="10dp" android:text="Fare düğmelerini göster" />
+                            <LinearLayout android:id="@+id/mouseButtons" android:orientation="vertical"
+                                android:layout_width="match_parent" android:layout_height="wrap_content"
+                                android:visibility="gone">
                             <LinearLayout
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
@@ -763,22 +774,14 @@
                                     android:layout_weight="1"
                                     android:text="@string/mouse_scroll_down" />
                             </LinearLayout>
+                            </LinearLayout>
                         </LinearLayout>
 
-                        <!-- Keyboard Card (properly un-nested!) -->
                         <LinearLayout
                             android:id="@+id/sectionKeyboard"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="12dp"
-                            android:background="@drawable/bg_media_panel"
-                            android:orientation="vertical"
-                            android:padding="14dp">
-
-                            <TextView
-                                style="@style/SectionHeading"
-                                android:text="@string/section_keyboard" />
-
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:visibility="gone" android:background="@drawable/bg_media_panel"
+                            android:orientation="vertical" android:padding="12dp">
                             <LinearLayout
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
@@ -863,7 +866,7 @@
                     </LinearLayout>
                 </LinearLayout>
 
-                <!-- ============ TAB 4: PC STATUS, POWER, PAIRING ============ -->
+                <!-- ============ TAB 4: PC STATUS AND POWER ============ -->
                 <LinearLayout
                     android:id="@+id/tabPc"
                     android:layout_width="match_parent"
@@ -871,6 +874,8 @@
                     android:orientation="vertical"
                     android:visibility="gone">
 
+                    <LinearLayout android:id="@+id/pcOverview" android:orientation="vertical"
+                        android:layout_width="match_parent" android:layout_height="wrap_content">
                     <LinearLayout
                         android:id="@+id/sectionSystem"
                         android:layout_width="match_parent"
@@ -946,7 +951,7 @@
 
                             <TextView
                                 android:id="@+id/ramText"
-                                android:layout_width="96dp"
+                                android:layout_width="56dp"
                                 android:layout_height="wrap_content"
                                 android:gravity="end"
                                 android:text="@string/system_waiting"
@@ -955,40 +960,30 @@
                                 android:textStyle="bold" />
                         </LinearLayout>
 
-                        <TextView
-                            android:id="@+id/microphoneText"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="14dp"
-                            android:text="@string/microphone_waiting"
-                            android:textColor="@color/deck_muted"
-                            android:textSize="12sp" />
+                        <Button android:id="@+id/showSystemDetails" style="@style/DeckKey"
+                            android:layout_width="match_parent" android:layout_height="48dp"
+                            android:layout_marginTop="16dp" android:text="Ayrıntıları göster" />
+                        <LinearLayout android:id="@+id/systemDetails"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:orientation="vertical" android:visibility="gone">
+                            <TextView android:id="@+id/memoryDetail"
+                                android:layout_width="match_parent" android:layout_height="wrap_content"
+                                android:layout_marginTop="12dp" android:lineSpacingExtra="4dp"
+                                android:text="@string/system_waiting" android:textColor="@color/deck_text"
+                                android:textSize="13sp" />
+                            <TextView
+                                android:id="@+id/microphoneText"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="14dp"
+                                android:text="@string/microphone_waiting"
+                                android:textColor="@color/deck_muted"
+                                android:textSize="12sp" />
+                        </LinearLayout>
                     </LinearLayout>
 
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="4dp"
-                        android:layout_marginTop="18dp"
-                        android:layout_marginEnd="4dp"
-                        android:layout_marginBottom="6dp"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            style="@style/SectionHeading"
-                            android:layout_width="0dp"
-                            android:layout_weight="1"
-                            android:text="@string/section_pc_connection" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/section_system_actions"
-                            android:textColor="@color/deck_muted"
-                            android:textSize="11sp" />
-                    </LinearLayout>
-
+                    <TextView style="@style/SectionHeading" android:layout_marginTop="18dp"
+                        android:layout_marginBottom="6dp" android:text="GÜÇ" />
                     <GridLayout
                         android:id="@+id/pcActions"
                         android:layout_width="match_parent"
@@ -1001,28 +996,41 @@
                             android:id="@+id/key13"
                             style="@style/DeckKeyDanger"
                             android:layout_width="0dp"
-                            android:layout_height="68dp"
+                            android:layout_height="56dp"
                             android:layout_columnWeight="1"
                             android:text="@string/action_shutdown_compact" />
                         <Button
                             android:id="@+id/key14"
                             style="@style/DeckKeyAccent"
                             android:layout_width="0dp"
-                            android:layout_height="68dp"
+                            android:layout_height="56dp"
                             android:layout_columnWeight="1"
                             android:text="@string/action_wake_compact" />
-                        <Button
-                            android:id="@+id/key15"
-                            style="@style/DeckKey"
-                            android:layout_width="0dp"
-                            android:layout_height="58dp"
-                            android:layout_columnSpan="2"
-                            android:layout_columnWeight="1"
-                            android:text="@string/app_t3_code_compact" />
                     </GridLayout>
 
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- TAB 5: SETTINGS -->
+                <LinearLayout android:id="@+id/tabSettings"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="vertical" android:visibility="gone">
+                        <Button android:id="@+id/checkUpdate" style="@style/DeckKey"
+                            android:layout_width="match_parent" android:layout_height="52dp"
+                            android:layout_marginBottom="12dp" android:text="Güncellemeleri kontrol et" />
+
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:orientation="horizontal" android:layout_marginBottom="12dp"
+                        android:padding="4dp" android:background="@drawable/bg_segmented_container">
+                        <Button android:id="@+id/pcConnect" style="@style/ModeButton"
+                            android:text="Bağlantı" />
+                        <Button android:id="@+id/pcVisual" style="@style/ModeButton"
+                            android:text="Görünüm" />
+                    </LinearLayout>
+
+
                     <LinearLayout
-                        android:id="@+id/pairingPanel"
+                        android:id="@+id/pairingPanel" android:visibility="gone"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="14dp"
@@ -1067,20 +1075,20 @@
                             android:textColor="@color/deck_muted"
                             android:textSize="12sp" />
 
-                        <Button android:id="@+id/checkUpdate" style="@style/DeckKey"
-                            android:layout_width="match_parent" android:layout_height="52dp"
-                            android:layout_marginTop="14dp" android:text="Güncellemeleri kontrol et" />
+                    </LinearLayout>
 
+                    <LinearLayout android:id="@+id/appearancePanel" android:orientation="vertical"
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:padding="16dp" android:visibility="gone" android:background="@drawable/bg_media_panel">
                         <TextView
                             style="@style/CardTitle"
-                            android:layout_marginTop="18dp"
-                            android:text="GÖRÜNÜM AYARLARI" />
+                            android:text="Arka plan" />
 
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
-                            android:text="Arka plan görseli"
+                            android:text="Görsel tercihi"
                             android:textColor="@color/deck_muted"
                             android:textSize="12sp" />
 
@@ -1325,6 +1333,32 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:text="@string/nav_pc"
+                    android:textColor="@color/deck_muted"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/navSettings"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical">
+                <ImageView
+                    android:id="@+id/navSettingsIcon"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:src="@drawable/ic_nav_settings"
+                    android:tint="@color/deck_muted" />
+                <TextView
+                    android:id="@+id/navSettingsLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/nav_settings"
                     android:textColor="@color/deck_muted"
                     android:textSize="11sp"
                     android:textStyle="bold" />

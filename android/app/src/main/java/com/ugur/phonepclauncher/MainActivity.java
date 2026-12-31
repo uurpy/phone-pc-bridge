@@ -21,6 +21,10 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.speech.RecognizerIntent;
 import android.view.MotionEvent;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+import androidx.core.view.ViewCompat;
 import android.view.DragEvent;
 import android.view.Gravity;
 import android.view.GestureDetector;
@@ -78,8 +82,9 @@ public class MainActivity extends Activity {
     private static final int PAGE_MEDIA = 2;
     private static final int PAGE_CONTROL = 3;
     private static final int PAGE_PC = 4;
+    private static final int PAGE_SETTINGS = 5;
     private static final int[] SWIPE_PAGE_ORDER = {
-            PAGE_DECK, PAGE_MEDIA, PAGE_CONTROL, PAGE_PC
+            PAGE_DECK, PAGE_MEDIA, PAGE_CONTROL, PAGE_PC, PAGE_SETTINGS
     };
     private static final String STATE_CURRENT_PAGE = "current_page";
     private static final String PREFS_CONNECTION = "connection";
@@ -115,6 +120,10 @@ public class MainActivity extends Activity {
     private Button deckPlayPause;
     private Button heroPlayPause;
     private boolean hasMediaTimeline;
+    private final MediaTimeline timeline = new MediaTimeline();
+    private TextView deckTime;
+    private long shownSecond = -1;
+    private final Runnable mediaTick = this::drawTimeline;
     private TextView actionText;
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
     private final Runnable hideActionToast = () -> {
@@ -205,7 +214,7 @@ public class MainActivity extends Activity {
             if (!resumed) return;
             long now = SystemClock.elapsedRealtime();
             if (pairedPc != null && now >= nextStatus) {
-                nextStatus = now + 3000;
+                nextStatus = now + (currentPage == PAGE_DECK || currentPage == PAGE_MEDIA ? 2000 : 3000);
                 pollOnce(statusPending, MainActivity.this::requestStatus);
             }
             pollVisiblePage(now);
@@ -222,7 +231,8 @@ public class MainActivity extends Activity {
     private volatile int inputGeneration;
 
     private static final class MotionBatch {
-        int dx, dy;
+        int dx, dy, steps;
+        boolean wheel;
         long updated;
     }
     private volatile String preferredServerIp;
@@ -233,11 +243,12 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
-        applyInsets(findViewById(R.id.appRoot));
+        setupFullscreen(this, findViewById(R.id.appRoot));
 
         statusText = findViewById(R.id.statusText);
         nowPlayingText = findViewById(R.id.nowPlayingText);
         nowPlayingSourceText = findViewById(R.id.nowPlayingSourceText);
+        deckTime = findViewById(R.id.deckTime);
         mediaProgress = findViewById(R.id.mediaProgress);
         mediaPositionText = findViewById(R.id.mediaPositionText);
         mediaDurationText = findViewById(R.id.mediaDurationText);
@@ -278,6 +289,8 @@ public class MainActivity extends Activity {
             recreate();
         });
         deckEditToggleButton.setOnClickListener(view -> setDeckEditMode(!deckEditMode));
+        improveTextContrast(findViewById(R.id.pageContent));
+        if (landscapeDeck != null) improveTextContrast(landscapeDeck);
         setupVisualSettings();
         loadPairedEndpoint();
         updatePairingGateVisibility();
@@ -296,7 +309,6 @@ public class MainActivity extends Activity {
         findViewById(R.id.discordLaunchButton).setOnClickListener(view -> launch("discord"));
         findViewById(R.id.key13).setOnClickListener(view -> confirmShutdown());
         findViewById(R.id.key14).setOnClickListener(view -> launch("wake"));
-        findViewById(R.id.key15).setOnClickListener(view -> launch("t3code"));
         findViewById(R.id.key18).setOnClickListener(view -> launch("volume_down"));
         findViewById(R.id.key19).setOnClickListener(view -> launch("seek_back"));
         findViewById(R.id.key20).setOnClickListener(view -> launch("play_pause"));
@@ -314,6 +326,7 @@ public class MainActivity extends Activity {
         bindMouseTouchpad(findViewById(R.id.mouseTouchpad));
         keyboardInput = findViewById(R.id.keyboardInput);
         setupKeyboardPage();
+        setupModes(savedInstanceState);
         findViewById(R.id.obsRefresh).setOnClickListener(view -> refreshObsScenes());
         findViewById(R.id.pcDiscoverButton).setOnClickListener(view -> discoverAndConnect());
         findViewById(R.id.pcQrScanButton).setOnClickListener(view -> startQrScan());
@@ -329,15 +342,46 @@ public class MainActivity extends Activity {
 
     }
 
-    static void applyInsets(View root) {
-        if (android.os.Build.VERSION.SDK_INT < 35) return;
-        root.setOnApplyWindowInsetsListener((view, insets) -> {
-            android.graphics.Insets safe = insets.getInsets(android.view.WindowInsets.Type.systemBars()
-                    | android.view.WindowInsets.Type.displayCutout() | android.view.WindowInsets.Type.ime());
-            view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+    static void setupFullscreen(android.app.Activity activity, View root) {
+        android.view.Window window = activity.getWindow();
+        WindowCompat.setDecorFitsSystemWindows(window, false);
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            WindowManager.LayoutParams attrs = window.getAttributes();
+            attrs.layoutInDisplayCutoutMode = android.os.Build.VERSION.SDK_INT >= 30
+                    ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                    : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            window.setAttributes(attrs);
+        }
+        // Keep the background edge-to-edge. Reserve only real cutouts and the open keyboard.
+        ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
+            androidx.core.graphics.Insets safe = insets.getInsets(
+                    WindowInsetsCompat.Type.displayCutout() | WindowInsetsCompat.Type.ime());
+            if (view.getId() == R.id.appRoot) {
+                ViewGroup group = (ViewGroup) view;
+                for (int i = 0; i < group.getChildCount(); i++) {
+                    View child = group.getChildAt(i);
+                    if (child.getId() != R.id.customWallpaper && child.getId() != R.id.actionText)
+                        child.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+                }
+            } else {
+                view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
+            }
             return insets;
         });
-        root.requestApplyInsets();
+        hideSystemBars(activity);
+        ViewCompat.requestApplyInsets(root);
+    }
+
+    static void hideSystemBars(android.app.Activity activity) {
+        android.view.Window window = activity.getWindow();
+        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
+        controller.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        controller.hide(WindowInsetsCompat.Type.systemBars());
+    }
+
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused) hideSystemBars(this);
     }
 
     private void setupVisualSettings() {
@@ -572,6 +616,7 @@ public class MainActivity extends Activity {
         caption.setText(label);
         caption.setTextSize(10);
         caption.setTextColor(getColor(R.color.deck_text));
+        caption.setShadowLayer(dp(3), 0, dp(1), 0xFF000000);
         caption.setGravity(Gravity.CENTER);
         caption.setMaxLines(2);
         caption.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -1128,6 +1173,21 @@ public class MainActivity extends Activity {
         for (View tile : deckTileViews.values()) tile.setAlpha(enabled ? 0.92f : 1f);
     }
 
+    // Labels stay readable when the user makes panels transparent over a bright photo.
+    private void improveTextContrast(View view) {
+        if (view instanceof TextView && !(view instanceof EditText)
+                && (!(view instanceof Button) || view instanceof android.widget.RadioButton)) {
+            TextView text = (TextView) view;
+            if (text.getCurrentTextColor() == getColor(R.color.deck_muted)) {
+                text.setTextColor(0xFFCEC3BA);
+            }
+            text.setShadowLayer(dp(3), 0, dp(1), 0xFF000000);
+        } else if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) improveTextContrast(group.getChildAt(i));
+        }
+    }
+
     private void applyVisualSettings(int brightness, int panelAlpha) {
         View root = findViewById(R.id.appRoot);
         if (root == null) return;
@@ -1165,6 +1225,7 @@ public class MainActivity extends Activity {
         findViewById(R.id.navDeck).setOnClickListener(view -> showTab(PAGE_DECK));
         findViewById(R.id.navMedia).setOnClickListener(view -> showTab(PAGE_MEDIA));
         findViewById(R.id.navControl).setOnClickListener(view -> showTab(PAGE_CONTROL));
+        findViewById(R.id.navSettings).setOnClickListener(view -> showTab(PAGE_SETTINGS));
         findViewById(R.id.navPc).setOnClickListener(view -> showTab(PAGE_PC));
     }
 
@@ -1225,6 +1286,7 @@ public class MainActivity extends Activity {
 
         bindLandClick(R.id.landNavMedia, () -> showTab(PAGE_MEDIA));
         bindLandClick(R.id.landNavControl, () -> showTab(PAGE_CONTROL));
+        bindLandClick(R.id.landNavSettings, () -> showTab(PAGE_SETTINGS));
         bindLandClick(R.id.landNavPc, () -> showTab(PAGE_PC));
         bindLandClick(R.id.landBtnRunningApps, this::showLandRunningApps);
         bindLandClick(R.id.landRunningAppsRefresh, this::refreshDeckRunningApps);
@@ -1305,9 +1367,10 @@ public class MainActivity extends Activity {
     }
 
     private void showTab(int page) {
-        if (page < PAGE_DECK || page > PAGE_PC) {
+        if (page < PAGE_DECK || page > PAGE_SETTINGS) {
             page = PAGE_DECK;
         }
+        if (keyboardInput != null && page != PAGE_CONTROL) hideKeyboardInput();
         currentPage = page;
         boolean landDeck = hasLandscapeDeck && isLandscapeOrientation() && page == PAGE_DECK;
 
@@ -1324,6 +1387,7 @@ public class MainActivity extends Activity {
             findViewById(R.id.tabDeck).setVisibility(page == PAGE_DECK ? View.VISIBLE : View.GONE);
             findViewById(R.id.tabMedia).setVisibility(page == PAGE_MEDIA ? View.VISIBLE : View.GONE);
             findViewById(R.id.tabControl).setVisibility(page == PAGE_CONTROL ? View.VISIBLE : View.GONE);
+            findViewById(R.id.tabSettings).setVisibility(page == PAGE_SETTINGS ? View.VISIBLE : View.GONE);
             findViewById(R.id.tabPc).setVisibility(page == PAGE_PC ? View.VISIBLE : View.GONE);
         }
 
@@ -1336,6 +1400,7 @@ public class MainActivity extends Activity {
         updateBottomNavItem(R.id.navDeck, R.id.navDeckIcon, R.id.navDeckLabel, page == PAGE_DECK);
         updateBottomNavItem(R.id.navMedia, R.id.navMediaIcon, R.id.navMediaLabel, page == PAGE_MEDIA);
         updateBottomNavItem(R.id.navControl, R.id.navControlIcon, R.id.navControlLabel, page == PAGE_CONTROL);
+        updateBottomNavItem(R.id.navSettings, R.id.navSettingsIcon, R.id.navSettingsLabel, page == PAGE_SETTINGS);
         updateBottomNavItem(R.id.navPc, R.id.navPcIcon, R.id.navPcLabel, page == PAGE_PC);
 
         pageTitle.setText(getString(pageTitleResource(page)));
@@ -1347,6 +1412,7 @@ public class MainActivity extends Activity {
         if (page != PAGE_DECK) hideLandRunningApps();
         nextRunning = nextVolume = nextObs = 0;
         if (resumed) pollVisiblePage(SystemClock.elapsedRealtime());
+        drawTimeline();
     }
 
     private void updateBottomNavItem(int containerId, int iconId, int labelId, boolean active) {
@@ -1387,6 +1453,7 @@ public class MainActivity extends Activity {
         switch (page) {
             case PAGE_MEDIA: return R.string.nav_media;
             case PAGE_CONTROL: return R.string.nav_control;
+            case PAGE_SETTINGS: return R.string.nav_settings;
             case PAGE_PC: return R.string.nav_pc;
             default: return R.string.nav_deck;
         }
@@ -1419,6 +1486,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onSaveInstanceState(Bundle outState) {
         outState.putInt(STATE_CURRENT_PAGE, currentPage);
+        outState.putInt("settingsMode", settingsMode);
+        outState.putBoolean("details", findViewById(R.id.systemDetails).getVisibility() == View.VISIBLE);
+        outState.putInt("controlMode", controlMode);
         super.onSaveInstanceState(outState);
     }
 
@@ -1697,7 +1767,13 @@ public class MainActivity extends Activity {
         long duration = Math.max(0, durationMs);
         long position = Math.max(0, Math.min(positionMs, duration));
         runOnUiThread(() -> {
+            long now = SystemClock.elapsedRealtime();
+            if (duration == 0 && timeline.keepDuringGap(now)) return;
             hasMediaTimeline = duration > 0 && !value.isEmpty();
+            timeline.update(value + "\n" + artistValue + "\n" + source, position,
+                    hasMediaTimeline ? duration : 0, playing, now);
+            deckTime.setVisibility(hasMediaTimeline ? View.VISIBLE : View.GONE);
+            shownSecond = -1;
             String displayTitle = value.isEmpty() ? getString(R.string.window_not_found) : value;
             String detail = artistValue;
             if (!sourceValue.isEmpty()) detail = detail.isEmpty() ? sourceValue : detail + " · " + sourceValue;
@@ -1737,30 +1813,41 @@ public class MainActivity extends Activity {
             if (landMediaProgress != null) {
                 landMediaProgress.setVisibility(hasMediaTimeline ? View.VISIBLE : View.INVISIBLE);
             }
-            if (hasMediaTimeline) {
-                int progress = (int) Math.min(1000, (position * 1000L) / duration);
-                String posStr = formatMediaTime(position);
-                String durStr = formatMediaTime(duration);
-                mediaProgress.setProgress(progress);
-                if (deckMediaProgress != null) {
-                    deckMediaProgress.setProgress(progress);
-                }
-                if (landMediaProgress != null) {
-                    landMediaProgress.setProgress(progress);
-                }
-                mediaPositionText.setText(posStr);
-                mediaDurationText.setText(durStr);
-                if (landMediaPos != null) landMediaPos.setText(posStr);
-                if (landMediaDur != null) landMediaDur.setText(durStr);
-            } else {
-                if (landMediaPos != null) landMediaPos.setText("0:00");
-                if (landMediaDur != null) landMediaDur.setText("--:--");
-            }
+            drawTimeline();
         });
+    }
+
+    private void drawTimeline() {
+        uiHandler.removeCallbacks(mediaTick);
+        if (!hasMediaTimeline) {
+            if (landMediaPos != null) landMediaPos.setText("--:--");
+            if (landMediaDur != null) landMediaDur.setText("--:--");
+            return;
+        }
+        if (!resumed || (currentPage != PAGE_DECK && currentPage != PAGE_MEDIA)) return;
+        long position = timeline.position(SystemClock.elapsedRealtime());
+        long duration = timeline.duration;
+        int progress = (int)(position * 1000.0 / duration);
+        mediaProgress.setProgress(progress);
+        if (deckMediaProgress != null) deckMediaProgress.setProgress(progress);
+        if (landMediaProgress != null) landMediaProgress.setProgress(progress);
+        if (shownSecond != position / 1000) {
+            shownSecond = position / 1000;
+            String elapsed = formatMediaTime(position);
+            String total = formatMediaTime(duration);
+            deckTime.setText(elapsed + "  /  " + total);
+            mediaPositionText.setText(elapsed);
+            mediaDurationText.setText(total);
+            if (landMediaPos != null) landMediaPos.setText(elapsed);
+            if (landMediaDur != null) landMediaDur.setText(total);
+        }
+        if (timeline.playing && position < duration) uiHandler.postDelayed(mediaTick, 200);
     }
 
     private String formatMediaTime(long millis) {
         long seconds = Math.max(0, millis / 1000);
+        if (seconds >= 3600) return String.format(java.util.Locale.ROOT, "%d:%02d:%02d",
+                seconds / 3600, seconds / 60 % 60, seconds % 60);
         return String.format(java.util.Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60);
     }
 
@@ -1828,9 +1915,11 @@ public class MainActivity extends Activity {
     }
 
     private void requestStatus() {
-        if (pairedPc == null) return;
+        SecurePc target = pairedPc;
+        if (target == null) return;
         try {
             JSONObject json = readJson("/status");
+            if (target != pairedPc) return;
             boolean hasMedia = json.optBoolean("mediaAvailable", false);
             String title = hasMedia ? json.optString("mediaTitle", "").trim() : json.optString("nowPlaying", "").trim();
             setNowPlaying(title, hasMedia ? json.optString("mediaArtist", "") : "",
@@ -1839,6 +1928,7 @@ public class MainActivity extends Activity {
                     json.optLong("mediaPositionMs", 0), json.optLong("mediaDurationMs", 0));
             updateSystemStatus(json);
         } catch (Exception exception) {
+            if (target != pairedPc) return;
             setDisconnected();
             setNowPlaying(getString(R.string.pc_unreachable), "", "", false, 0, 0);
         }
@@ -1847,23 +1937,32 @@ public class MainActivity extends Activity {
     private void launch(String action) {
         String label = actionLabel(action);
         setActionStatus(getString(R.string.action_sending, label));
-        actionExecutor.execute(() -> request("/launch/" + action, true, label));
+        actionExecutor.execute(() -> {
+            request("/launch/" + action, true, label);
+            if ("play_pause".equals(action) || action.startsWith("seek_")) {
+                uiHandler.postDelayed(() -> {
+                    if (resumed && pairedPc != null) pollOnce(statusPending, this::requestStatus);
+                }, 1050);
+            }
+        });
     }
 
-    private void mouseMove(int dx, int dy) {
+    private void mouseMotion(int dx, int dy, int steps) {
         SecurePc pc = pairedPc;
-        if (pc == null || (dx == 0 && dy == 0)) return;
+        if (pc == null || (dx == 0 && dy == 0 && steps == 0)) return;
         synchronized (mouseLock) {
             long now = System.nanoTime();
-            if (pendingMotion == null) {
+            if (pendingMotion == null || pendingMotion.wheel != (steps != 0)) {
                 MotionBatch batch = new MotionBatch();
+                batch.wheel = steps != 0;
                 pendingMotion = batch;
                 int generation = inputGeneration;
                 mouseExecutor.execute(() -> sendMotion(pc, batch, generation));
             }
             MotionBatch batch = pendingMotion;
-            if (now - batch.updated > 150_000_000L) batch.dx = batch.dy = 0;
+            if (now - batch.updated > 150_000_000L) batch.dx = batch.dy = batch.steps = 0;
             batch.updated = now;
+            batch.steps = Math.max(-10, Math.min(10, batch.steps + steps));
             batch.dx = Math.max(-500, Math.min(500, batch.dx + dx));
             batch.dy = Math.max(-1000, Math.min(1000, batch.dy + dy));
         }
@@ -1878,7 +1977,8 @@ public class MainActivity extends Activity {
                 if (pendingMotion == batch) pendingMotion = null;
                 if (generation != inputGeneration || System.nanoTime() - batch.updated > 150_000_000L) return;
             }
-            if (batch.dx != 0 || batch.dy != 0) mouseStream.move(batch.dx, batch.dy);
+            if (batch.steps != 0) mouseStream.scroll(batch.steps);
+            else if (batch.dx != 0 || batch.dy != 0) mouseStream.move(batch.dx, batch.dy);
         } catch (Exception ignored) {
             // Never replay a relative movement after an ambiguous network failure.
             mouseStream.close();
@@ -1976,7 +2076,6 @@ public class MainActivity extends Activity {
     private void mouseClick(String button) {
         String action = "right".equals(button) ? "mouse_click_right" : "mouse_click_left";
         String label = actionLabel(action);
-        setActionStatus(getString(R.string.action_sending, label));
         JSONObject payload = new JSONObject();
         try {
             payload.put("button", button);
@@ -1987,7 +2086,6 @@ public class MainActivity extends Activity {
             try {
                 mouseStream.finishMoves();
                 sendMouseJson("/mouse/click", payload);
-                setActionStatus(getString(R.string.action_sent, label));
             } catch (Exception exception) {
                 setActionStatus(getString(R.string.action_failed, label));
             }
@@ -2045,11 +2143,6 @@ public class MainActivity extends Activity {
         addKeyboardButton(system, getString(R.string.key_alt_f4), new String[]{"alt", "f4"}, false);
 
         findViewById(R.id.keyboardSendButton).setOnClickListener(view -> sendKeyboardText());
-        View keyboardButtonsPanel = findViewById(R.id.keyboardButtonsPanel);
-        keyboardButtonsPanel.setVisibility(View.GONE);
-        keyboardInput.setOnFocusChangeListener((view, hasFocus) ->
-                keyboardButtonsPanel.setVisibility(hasFocus ? View.VISIBLE : View.GONE));
-        keyboardInput.setOnClickListener(view -> keyboardButtonsPanel.setVisibility(View.VISIBLE));
         keyboardInput.setOnEditorActionListener((textView, actionId, event) -> {
             if (actionId == EditorInfo.IME_ACTION_SEND
                     || actionId == EditorInfo.IME_ACTION_DONE
@@ -2130,18 +2223,113 @@ public class MainActivity extends Activity {
         });
     }
 
-    private void bindMouseTouchpad(View touchpad) {
-        final float[] last = {0f, 0f};
-        final boolean[] active = {false};
-        // 2.5x hassasiyet: parmak hareketi PC imlecinde daha hızlı karşılık verir.
-        final float sensitivity = 2.5f;
-        touchpad.setOnTouchListener((view, event) -> {
-            view.getParent().requestDisallowInterceptTouchEvent(true);
-            switch (event.getActionMasked()) {
+    private int settingsMode, controlMode;
+
+    private void setupModes(Bundle state) {
+        if (state != null) {
+            settingsMode = state.getInt("settingsMode", 0);
+            controlMode = state.getInt("controlMode", 0);
+        }
+        bindModes(new int[]{R.id.modePad, R.id.modeKeys},
+                new int[]{R.id.sectionMouse, R.id.sectionKeyboard}, controlMode, true);
+        bindModes(new int[]{R.id.pcConnect, R.id.pcVisual},
+                new int[]{R.id.pairingPanel, R.id.appearancePanel}, settingsMode, false);
+        Button details = findViewById(R.id.showSystemDetails);
+        View panel = findViewById(R.id.systemDetails);
+        details.setOnClickListener(v -> {
+            boolean opening = panel.getVisibility() != View.VISIBLE;
+            panel.setVisibility(opening ? View.VISIBLE : View.GONE);
+            details.setText(opening ? "Ayrıntıları gizle" : "Ayrıntıları göster");
+        });
+        if (state != null && state.getBoolean("details")) details.performClick();
+        Button toggle = findViewById(R.id.moreMouse);
+        View buttons = findViewById(R.id.mouseButtons);
+        SharedPreferences prefs = getSharedPreferences(PREFS_VISUAL, MODE_PRIVATE);
+        Runnable render = () -> {
+            boolean show = prefs.getBoolean("show_mouse_buttons", false);
+            buttons.setVisibility(show ? View.VISIBLE : View.GONE);
+            toggle.setText(show ? "Fare düğmelerini gizle" : "Fare düğmelerini göster");
+        };
+        render.run();
+        toggle.setOnClickListener(v -> {
+            prefs.edit().putBoolean("show_mouse_buttons", buttons.getVisibility() != View.VISIBLE).apply();
+            render.run();
+            if (buttons.getVisibility() == View.VISIBLE) buttons.post(() -> {
+                android.graphics.Rect rect = new android.graphics.Rect();
+                buttons.getDrawingRect(rect);
+                buttons.requestRectangleOnScreen(rect);
+            });
+        });
+    }
+
+    private void bindModes(int[] ids, int[] panels, int initial, boolean control) {
+        for (int i = 0; i < ids.length; i++) {
+            final int selected = i;
+            findViewById(ids[i]).setOnClickListener(v -> {
+                if (control) {
+                    controlMode = selected;
+                    if (selected == 0) hideKeyboardInput();
+                } else settingsMode = selected;
+                showMode(ids, panels, selected);
+                rootScroll.scrollTo(0, 0);
+            });
+        }
+        showMode(ids, panels, initial);
+    }
+
+    private void hideKeyboardInput() {
+        if (!keyboardInput.hasFocus()) return;
+        keyboardInput.clearFocus();
+        getSystemService(android.view.inputmethod.InputMethodManager.class)
+                .hideSoftInputFromWindow(keyboardInput.getWindowToken(), 0);
+    }
+
+    private void showMode(int[] ids, int[] panels, int selected) {
+        for (int i = 0; i < ids.length; i++) {
+            boolean active = i == selected;
+            Button tab = findViewById(ids[i]);
+            tab.setSelected(active);
+            tab.setBackgroundResource(active ? R.drawable.bg_segmented_active : 0);
+            tab.setTextColor(active ? 0xFFFFB58C : getColor(R.color.deck_muted));
+            findViewById(panels[i]).setVisibility(active ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    private void bindMouseTouchpad(TouchSurface pad) {
+        rootScroll.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (v.getHeight() == 0) return;
+            int h = Math.max(dp(isLandscapeOrientation() ? 112 : 190),
+                    v.getHeight() - dp(isLandscapeOrientation() ? 124 : 319));
+            ViewGroup.LayoutParams params = pad.getLayoutParams();
+            if (params.height != h) {
+                params.height = h;
+                pad.setLayoutParams(params);
+            }
+        });
+        pad.setOnClickListener(v -> {
+            v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+            mouseClick("left");
+        });
+        PadGesture gesture = new PadGesture(getResources().getDisplayMetrics().density,
+                android.view.ViewConfiguration.get(this).getScaledTouchSlop(), new PadGesture.Output() {
+            public void move(int dx, int dy) { mouseMotion(dx, dy, 0); }
+            public void scroll(int steps) { mouseMotion(0, 0, steps); }
+            public void click(boolean right) {
+                if (right) {
+                    pad.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+                    mouseClick("right");
+                } else pad.performClick();
+            }
+        });
+        pad.setOnTouchListener((view, event) -> {
+            int action = event.getActionMasked();
+            view.getParent().requestDisallowInterceptTouchEvent(
+                    action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL);
+            pad.feedback(event);
+            int n = event.getPointerCount();
+            switch (action) {
                 case MotionEvent.ACTION_DOWN:
-                    last[0] = event.getX();
-                    last[1] = event.getY();
-                    active[0] = true;
+                    gesture.begin(event.getX(), event.getY(), event.getEventTime());
                     SecurePc pc = pairedPc;
                     int generation = inputGeneration;
                     if (pc != null) mouseExecutor.execute(() -> {
@@ -2149,27 +2337,31 @@ public class MainActivity extends Activity {
                         try { mouseStream.prepare(pc); }
                         catch (Exception ignored) { mouseStream.close(); }
                     });
-                    return true;
+                    break;
+                case MotionEvent.ACTION_POINTER_DOWN:
+                    if (n == 2) gesture.second(event.getX(0), event.getY(0), event.getX(1), event.getY(1));
+                    else gesture.cancel();
+                    break;
                 case MotionEvent.ACTION_MOVE:
-                    if (!active[0]) {
-                        return true;
-                    }
-                    int dx = Math.round((event.getX() - last[0]) * sensitivity);
-                    int dy = Math.round((event.getY() - last[1]) * sensitivity);
-                    last[0] = event.getX();
-                    last[1] = event.getY();
-                    if (dx != 0 || dy != 0) {
-                        mouseMove(dx, dy);
-                    }
-                    return true;
+                    if (n == 1) gesture.single(event.getX(), event.getY());
+                    else if (n == 2) gesture.pair(event.getX(0), event.getY(0), event.getX(1), event.getY(1));
+                    else gesture.cancel();
+                    break;
+                case MotionEvent.ACTION_POINTER_UP:
+                    if (n == 2) {
+                        gesture.pair(event.getX(0), event.getY(0), event.getX(1), event.getY(1));
+                        int remaining = 1 - event.getActionIndex();
+                        gesture.lift(event.getX(remaining), event.getY(remaining));
+                    } else gesture.cancel();
+                    break;
                 case MotionEvent.ACTION_UP:
+                    gesture.end(event.getX(), event.getY(), event.getEventTime());
+                    break;
                 case MotionEvent.ACTION_CANCEL:
-                    active[0] = false;
-                    view.getParent().requestDisallowInterceptTouchEvent(false);
-                    return true;
-                default:
-                    return true;
+                    gesture.cancel();
+                    break;
             }
+            return true;
         });
     }
 
@@ -2227,7 +2419,11 @@ public class MainActivity extends Activity {
                         json.optDouble("ramUsedGb", 0), json.optDouble("ramTotalGb", 0)
                 );
                 ramProgress.setProgress(ramValue);
-                ramText.setText(ramDetail);
+                ramText.setText(getString(R.string.percent_value, ramValue));
+                double freeGb = Math.max(0, json.optDouble("ramTotalGb") - json.optDouble("ramUsedGb"));
+                TextView memory = findViewById(R.id.memoryDetail);
+                memory.setText(String.format(java.util.Locale.getDefault(),
+                        "Kullanılan bellek   %s\nBoş bellek   %.1f GB", ramDetail, freeGb));
                 if (landRamBar != null) landRamBar.setProgress(ramValue);
                 if (landRamText != null) landRamText.setText(getString(R.string.percent_value, ramValue));
                 if (landRamDetailText != null) landRamDetailText.setText(ramDetail + " bellek kullanımda");
@@ -2652,6 +2848,7 @@ public class MainActivity extends Activity {
         updates.resume();
         nextStatus = nextRunning = nextVolume = nextObs = 0;
         pollTick.run();
+        drawTimeline();
         syncClockTicker();
     }
 
@@ -2662,6 +2859,7 @@ public class MainActivity extends Activity {
         updates.pause();
         uiHandler.removeCallbacks(pollTick);
         uiHandler.removeCallbacks(clockTicker);
+        uiHandler.removeCallbacks(mediaTick);
         super.onPause();
     }
 

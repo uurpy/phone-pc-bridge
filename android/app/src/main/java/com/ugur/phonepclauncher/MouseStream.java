@@ -25,7 +25,7 @@ final class MouseStream {
             owner = pc;
             input = new BufferedInputStream(socket.getInputStream());
             output = socket.getOutputStream();
-            prefix = "POST /mouse/move HTTP/1.1\r\nHost: " + pc.host + ":" + pc.port
+            prefix = " HTTP/1.1\r\nHost: " + pc.host + ":" + pc.port
                     + "\r\nAuthorization: Bearer " + pc.credential
                     + "\r\nContent-Type: application/json\r\nContent-Length: ";
             lastWrite = System.nanoTime();
@@ -36,7 +36,15 @@ final class MouseStream {
 
     void move(int dx, int dy) throws IOException {
         String body = "{\"dx\":" + dx + ",\"dy\":" + dy + "}";
-        output.write((prefix + body.length() + "\r\n\r\n" + body).getBytes(StandardCharsets.US_ASCII));
+        send("move", body);
+    }
+
+    void scroll(int steps) throws IOException {
+        send("scroll", "{\"delta\":" + steps + "}");
+    }
+
+    private void send(String action, String body) throws IOException {
+        output.write(("POST /mouse/" + action + prefix + body.length() + "\r\n\r\n" + body).getBytes(StandardCharsets.US_ASCII));
         output.flush();
         pending++;
         lastWrite = System.nanoTime();
