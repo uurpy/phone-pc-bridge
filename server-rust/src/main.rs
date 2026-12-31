@@ -1228,6 +1228,18 @@ fn launch_action(name: &str) -> ActionResult {
 
 fn shortcut_roots() -> Vec<(PathBuf, usize, &'static str)> {
     let mut roots = Vec::new();
+    // Desktop first so user-visible shortcuts win duplicate names.
+    for var in ["USERPROFILE", "OneDrive", "OneDriveConsumer", "OneDriveCommercial"] {
+        if let Ok(base) = std::env::var(var) {
+            let desktop = PathBuf::from(&base).join("Desktop");
+            if desktop != PathBuf::from(&base) {
+                roots.push((desktop, 2, "Masaüstü"));
+            }
+        }
+    }
+    if let Ok(public) = std::env::var("PUBLIC") {
+        roots.push((PathBuf::from(public).join("Desktop"), 2, "Masaüstü"));
+    }
     if let Ok(appdata) = std::env::var("APPDATA") {
         roots.push((
             PathBuf::from(appdata).join("Microsoft/Windows/Start Menu/Programs"),
@@ -1241,12 +1253,6 @@ fn shortcut_roots() -> Vec<(PathBuf, usize, &'static str)> {
             6,
             "",
         ));
-    }
-    if let Ok(profile) = std::env::var("USERPROFILE") {
-        roots.push((PathBuf::from(profile).join("Desktop"), 2, "Masaüstü"));
-    }
-    if let Ok(public) = std::env::var("PUBLIC") {
-        roots.push((PathBuf::from(public).join("Desktop"), 2, "Masaüstü"));
     }
     roots
 }
@@ -1366,6 +1372,42 @@ fn steam_installed_games() -> Vec<Value> {
     games
 }
 
+fn start_menu_apps() -> Vec<Value> {
+    let output = match silent_command("powershell.exe")
+        .args([
+            "-NoProfile",
+            "-Command",
+            "@(Get-StartApps | Select-Object Name,AppID) | ConvertTo-Json -Compress",
+        ])
+        .output()
+    {
+        Ok(o) if o.status.success() => o,
+        _ => return Vec::new(),
+    };
+    let text = String::from_utf8_lossy(&output.stdout);
+    let parsed: Value = serde_json::from_str(text.trim()).unwrap_or(Value::Null);
+    let items = match &parsed {
+        Value::Array(a) => a.clone(),
+        Value::Object(_) => vec![parsed.clone()],
+        _ => return Vec::new(),
+    };
+    let mut apps = Vec::new();
+    for item in items {
+        let name = item.get("Name").and_then(Value::as_str).unwrap_or("").trim();
+        let appid = item.get("AppID").and_then(Value::as_str).unwrap_or("").trim();
+        if name.is_empty() || appid.is_empty() {
+            continue;
+        }
+        let mut hex = String::with_capacity(appid.len() * 2);
+        for b in appid.as_bytes() {
+            use std::fmt::Write as _;
+            let _ = write!(hex, "{:02x}", b);
+        }
+        apps.push(json!({"id": format!("shell:{hex}"), "name": name, "group": "Uygulamalar"}));
+    }
+    apps
+}
+
 fn installed_app_shortcuts() -> Vec<Value> {
     let mut apps = steam_installed_games();
     let mut seen_names = HashSet::new();
@@ -1423,6 +1465,17 @@ fn installed_app_shortcuts() -> Vec<Value> {
             }
         }
     }
+    // Include Start Apps (Store/AppX/shell apps like ChatGPT) that have no .lnk shortcut.
+    for app in start_menu_apps() {
+        let name = app.get("name").and_then(Value::as_str).unwrap_or("");
+        if name.is_empty() {
+            continue;
+        }
+        if !seen_names.insert(name.to_ascii_lowercase()) {
+            continue;
+        }
+        apps.push(app);
+    }
     apps.sort_by(|a, b| {
         a["name"]
             .as_str()
@@ -1433,12 +1486,36 @@ fn installed_app_shortcuts() -> Vec<Value> {
     apps
 }
 
+fn decode_shell_app_id(value: &str) -> Result<String, (u16, String)> {
+    if value.is_empty() || value.len() % 2 != 0 || !value.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err((400, "invalid app id".into()));
+    }
+    let mut bytes = Vec::with_capacity(value.len() / 2);
+    let mut i = 0usize;
+    while i < value.len() {
+        let n = u8::from_str_radix(&value[i..i + 2], 16)
+            .map_err(|_| (400, "invalid app id".into()))?;
+        bytes.push(n);
+        i += 2;
+    }
+    let text = String::from_utf8(bytes).map_err(|_| (400, "invalid app id".into()))?;
+    if text.is_empty() || text.contains('\0') || text.chars().any(|c| c.is_control()) {
+        return Err((400, "invalid app id".into()));
+    }
+    Ok(text)
+}
+
 fn launch_installed_app(id: &str) -> ActionResult {
     if let Some(appid) = id.strip_prefix("steam:") {
         if appid.is_empty() || !appid.bytes().all(|b| b.is_ascii_digit()) {
             return Err((400, "invalid steam app id".into()));
         }
         steam::launch(Some(appid)).map_err(|e| (500, e))?;
+        return Ok((200, json!({"status": "launched", "app": id})));
+    }
+    if let Some(appid) = id.strip_prefix("shell:") {
+        let aumid = decode_shell_app_id(appid)?;
+        shell_open(&format!("shell:AppsFolder\\{}", aumid)).map_err(|e| (500, e))?;
         return Ok((200, json!({"status": "launched", "app": id})));
     }
     if id.len() != 16 || !id.bytes().all(|byte| byte.is_ascii_hexdigit()) {
