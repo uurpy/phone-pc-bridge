@@ -85,7 +85,7 @@ public class MainActivity extends Activity {
             PAGE_DECK, PAGE_MEDIA, PAGE_CONTROL, PAGE_PC, PAGE_SETTINGS
     };
     private static final String STATE_CURRENT_PAGE = "current_page";
-    private static final String PREFS_CONNECTION = "connection";
+    static final String PREFS_CONNECTION = "connection";
     private static final String PREFS_VISUAL = "visual";
     private static final String PREF_BACKGROUND_BRIGHTNESS = "background_brightness";
     private static final String PREF_PANEL_TRANSPARENCY = "panel_transparency";
@@ -1471,6 +1471,19 @@ public class MainActivity extends Activity {
         pcEndpointText.setText(getString(R.string.pairing_current, pc.host, pc.port));
         updatePairingGateVisibility();
         refreshAddedAppNames();
+        startRemoteNotification();
+    }
+
+    private void startRemoteNotification() {
+        if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(
+                android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 4100);
+        }
+        try {
+            startForegroundService(new android.content.Intent(this, RemoteService.class));
+        } catch (RuntimeException ignored) {
+            // Uygulama arka plandaysa Android başlatmayı reddedebilir.
+        }
     }
 
     private void forgetPc() {
@@ -1478,6 +1491,7 @@ public class MainActivity extends Activity {
         resetMouse();
         pairedPc = null;
         pairedServerIp = preferredServerIp = null;
+        stopService(new android.content.Intent(this, RemoteService.class));
         getSharedPreferences(PREFS_CONNECTION, MODE_PRIVATE).edit().clear().apply();
         pcEndpointText.setText(R.string.pairing_current_none);
         updatePairingGateVisibility();
