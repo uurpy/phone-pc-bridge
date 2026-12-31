@@ -10,10 +10,10 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Shell::{
-    Shell_NotifyIconW, NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NOTIFYICONDATAW,
+    Shell_NotifyIconW, NIF_INFO, NIM_MODIFY, NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NOTIFYICONDATAW,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    SetTimer, WM_TIMER, MB_YESNO, IDYES, AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DispatchMessageW,
+    GetDlgItem, FindWindowW, PostMessageW, SetWindowTextW, SetTimer, WM_TIMER, MB_YESNO, IDYES, AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DispatchMessageW,
     GetCursorPos, GetMessageW, LoadCursorW, LoadIconW, MessageBoxW, PostQuitMessage,
     RegisterClassW, SetForegroundWindow, ShowWindow, TrackPopupMenu, TranslateMessage,
     BS_PUSHBUTTON, CW_USEDEFAULT, HMENU, IDC_ARROW, IDI_APPLICATION, MB_ICONERROR, MB_OK,
@@ -29,6 +29,8 @@ const ID_BTN_NEXT_IP: usize = 2001;
 const ID_BTN_TRAY: usize = 2002;
 const ID_BTN_PAIR: usize = 2003;
 const ID_BTN_REVOKE: usize = 2005;
+const ID_STARTUP: usize = 2006;
+const ID_UPDATE: usize = 2007;
 const ID_BTN_EXIT: usize = 2004;
 
 struct UiState {
@@ -71,6 +73,51 @@ fn current_endpoint_and_payload() -> (String, String, String, u16, u16, usize) {
             8766,
             1,
         )
+    }
+}
+
+pub fn restore_existing() -> bool {
+    unsafe {
+        if let Ok(window) = FindWindowW(w!("PhonePcBridgeWindowClass"), w!("Phone PC Bridge")) {
+            if !super::startup::requested() {
+                let _ = PostMessageW(Some(window), WM_COMMAND, WPARAM(ID_TRAY_OPEN), LPARAM(0));
+            }
+            return true;
+        }
+    }
+    false
+}
+
+fn startup_label() -> &'static str {
+    if super::startup::enabled() {"Windows ile başlat · Açık"} else {"Windows ile başlat · Kapalı"}
+}
+
+unsafe fn label(hwnd: HWND, id: usize, text: &str) {
+    if let Ok(button) = GetDlgItem(Some(hwnd), id as i32) {
+        let wide = to_wide_null(text);
+        let _ = SetWindowTextW(button,windows::core::PCWSTR(wide.as_ptr()));
+    }
+}
+
+unsafe fn check_update(hwnd: HWND, manual: bool) {
+    super::update::start(manual);
+    let (text, notify, exit) = super::update::status();
+    if exit {
+        remove_tray_icon(hwnd);
+        std::process::exit(0);
+    }
+    label(hwnd,ID_UPDATE,&text);
+    if notify {
+        let mut nid = NOTIFYICONDATAW::default();
+        nid.cbSize = std::mem::size_of::<NOTIFYICONDATAW>() as u32;
+        nid.hWnd=hwnd;
+        nid.uID=1;
+        nid.uFlags=NIF_INFO;
+        let title=to_wide_null("PC Bridge güncellemesi var");
+        let body=to_wide_null("Yüklemek için PC Bridge penceresindeki Güncelle düğmesine bas.");
+        nid.szInfoTitle[..title.len()].copy_from_slice(&title);
+        nid.szInfo[..body.len()].copy_from_slice(&body);
+        let _=Shell_NotifyIconW(NIM_MODIFY,&nid);
     }
 }
 
@@ -130,7 +177,7 @@ unsafe fn draw_ui(_hwnd: HWND, hdc: HDC) {
         left: 0,
         top: 0,
         right: 460,
-        bottom: 610,
+        bottom: 670,
     };
     FillRect(hdc, &full_rect, bg_brush);
     let _ = DeleteObject(bg_brush.into());
@@ -266,10 +313,14 @@ unsafe extern "system" fn wnd_proc(
             create_button(hwnd, "Arka Plana Al", ID_BTN_TRAY, 306, 470, 130, 38);
             create_button(hwnd, "Eşleşmeleri sil", ID_BTN_REVOKE, 24, 518, 200, 38);
             create_button(hwnd, "Uygulamayı kapat", ID_BTN_EXIT, 236, 518, 200, 38);
+            create_button(hwnd, startup_label(), ID_STARTUP, 24, 566, 214, 38);
+            create_button(hwnd, "Güncelleme ara", ID_UPDATE, 244, 566, 192, 38);
+            check_update(hwnd,false);
             let _ = SetTimer(Some(hwnd), 1, 2000, None);
             LRESULT(0)
         }
         WM_TIMER => {
+            check_update(hwnd,false);
             let _ = InvalidateRect(Some(hwnd), None, false);
             LRESULT(0)
         }
@@ -283,6 +334,11 @@ unsafe extern "system" fn wnd_proc(
         WM_COMMAND => {
             let id = wparam.0 & 0xFFFF;
             match id {
+                ID_STARTUP => {
+                    if !super::startup::toggle() {show_error("PC Bridge","Başlangıç ayarı kaydedilemedi.");}
+                    label(hwnd, ID_STARTUP, startup_label());
+                }
+                ID_UPDATE => check_update(hwnd,true),
                 ID_BTN_NEXT_IP => {
                     if let Ok(mut guard) = UI_STATE.lock() {
                         if let Some(st) = guard.as_mut() {
@@ -322,7 +378,7 @@ unsafe extern "system" fn wnd_proc(
         }
         WM_TRAYICON => {
             let event = (lparam.0 as u32) & 0xFFFF;
-            if event == WM_LBUTTONUP || event == WM_LBUTTONDBLCLK {
+            if event == WM_LBUTTONUP || event == WM_LBUTTONDBLCLK || event == 0x405 {
                 let _ = ShowWindow(hwnd, SW_SHOW);
                 let _ = SetForegroundWindow(hwnd);
             } else if event == WM_RBUTTONUP {
@@ -405,7 +461,9 @@ pub fn run_window(port: u16, discovery_port: u16, pc_name: String, addresses: Ve
         };
         RegisterClassW(&wc);
 
-        let style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_VISIBLE;
+        let hidden = super::startup::requested() && super::security().payload("127.0.0.1",port).is_empty();
+        let mut style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+        if !hidden {style |= WS_VISIBLE;}
         let hwnd = CreateWindowExW(
             Default::default(),
             class_name,
@@ -414,7 +472,7 @@ pub fn run_window(port: u16, discovery_port: u16, pc_name: String, addresses: Ve
             CW_USEDEFAULT,
             CW_USEDEFAULT,
             476,
-            612,
+            662,
             None,
             None,
             Some(hinstance.into()),
@@ -422,7 +480,7 @@ pub fn run_window(port: u16, discovery_port: u16, pc_name: String, addresses: Ve
         );
 
         if let Ok(hwnd) = hwnd {
-            let _ = ShowWindow(hwnd, SW_SHOW);
+            if !hidden {let _ = ShowWindow(hwnd, SW_SHOW);}
             let mut msg = MSG::default();
             while GetMessageW(&mut msg, None, 0, 0).into() {
                 let _ = TranslateMessage(&msg);

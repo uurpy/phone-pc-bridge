@@ -17,6 +17,16 @@ Windows PC ile Android telefon arasında doğrudan yerel ağ köprüsü kuran uz
 2. Android 8.0 ve üzeri telefona **phone-pc-bridge.apk** dosyasını kurun. Telefon ve PC aynı yerel ağda olmalı.
 3. PC’de **Yeni QR** düğmesine basın. Telefonda uygulamanın içinden **QR Tara** seçeneğini açın ve kamera izni verin. Birden fazla ağ varsa PC’de **Sonraki Ağ IP** ile telefona bağlı ağı seçin.
 
+### Güncelleme ve Windows başlangıcı
+
+1.5.0 sürümünden itibaren uygulama açıldığında ve açıkken yaklaşık altı saatte bir GitHub üzerinden imzalı sürüm bilgisi alınır. Hesap gerekmez. Kontrol ve indirme için internet gerekir. Telefon ile bilgisayar arasındaki komutlar yerel ağda kalır.
+
+- **Android** uygulamayı kullanırken yeni sürümü bildirir. PC sekmesinden veya eşleştirme ekranından elle de kontrol edebilirsiniz. **Güncelle** seçeneğine dokunun. Android sorarsa PC Bridge için bu kaynaktan yüklemeye izin verin ve sistemin kurulum ekranında onaylayın.
+- **Windows** yeni sürümü sistem tepsisinden bildirir. **Güncelle** düğmesi paketi indirir, imzalı sürüm bilgisindeki dosya özetiyle karşılaştırır ve uygulamayı aynı konumdan yeniden başlatır. Önceki sürüm aynı klasörde yedeklenir. Uygulamayı yazma izniniz olan sabit bir klasörde tutun.
+- **Windows ile başlat** düğmesi geçerli Windows kullanıcısının oturum açma ayarını değiştirir. Açıkken eşleşmiş bilgisayarda uygulama sistem tepsisinde başlar. Dosyayı taşırsanız ayarı yeni konumdan yeniden açın.
+
+Önceki sürümlerden 1.5.0’a ilk geçişte iki uygulamayı da elle güncelleyin.
+
 ### Windows ağ izni
 
 PC sürümü 1.4.1 ile birlikte Bridge açılırken mevcut izinleri kontrol eder. İzin eksikse veya Windows daha önce uygulamayı engellediyse Bridge onayınızı ister. Onay verirseniz yalnızca bu dosyaya, özel ağdaki yerel cihazlar için izin verir. Varsayılan bağlantı TCP 8765, ağda bulma UDP 8766 kullanır. Güvenlik duvarı açık kalır. Onayı reddederseniz uygulamayı yeniden açarak tekrar deneyebilirsiniz.
@@ -59,3 +69,14 @@ cd android
 ```
 
 Küçültülmüş APK `app/build/outputs/apk/release/app-release.apk` konumunda oluşur. Güncelleme uyumluluğu için mevcut yerel debug imza anahtarı kullanılır. Farklı anahtarla derlenen APK, kurulu sürümün üzerine yüklenemez.
+
+### Sürüm yayımlama
+
+Her GitHub sürümüne iki paketi ve bu paketler için oluşturulan imzalı dosyayı birlikte ekleyin. Bir platform değişmediyse o platformun önceki sürüm numarasını ve dosyasını kullanın. Windows için Cargo paket sürümünü, Android için versionName ve versionCode değerlerini güncelleyin.
+
+PowerShell 7.4 veya üzeriyle yayıncı hesabında çalıştırın. Özel anahtar Windows hesabıyla korunur ve depoya eklenmez. Mevcut açık anahtarı değiştirmek, önceki kurulumların yeni sürüm bilgilerini doğrulamasını engeller.
+
+```powershell
+./tools/sign-release.ps1 -Directory ./release -Tag 1.5.0 -Android 1.5.0 -Windows 1.5.0
+```
+Klasörde phone-pc-bridge.exe ve phone-pc-bridge.apk bulunmalı. Komut updates.json üretir.

@@ -18,7 +18,16 @@ fn run(pid: u32, tcp: u16, udp: u16, apply: bool) -> Option<i32> {
 pub fn ensure(tcp: u16, udp: u16) -> bool {
     let pid = std::process::id();
     let check = || run(pid, tcp, udp, false);
-    let problem = match check() {
+    let mut status = check();
+    // A Wi-Fi profile can take a few seconds to become available after sign-in.
+    if crate::startup::requested() {
+        for _ in 0..12 {
+            if status != Some(2) { break; }
+            std::thread::sleep(std::time::Duration::from_secs(5));
+            status = check();
+        }
+    }
+    let problem = match status {
         Some(0) => return true,
         Some(4) => "Telefon bağlantısı için Windows ağ izni gerekiyor.",
         Some(5) => "Windows bu uygulamayı engelliyor. Uygulamanın özel ağ engelini sınırlı bir izne çevirmek gerekiyor.",

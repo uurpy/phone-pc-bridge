@@ -11,6 +11,8 @@
 
 mod firewall;
 mod security;
+mod startup;
+mod update;
 mod obs;
 mod steam;
 mod ui;
@@ -796,7 +798,7 @@ fn get_system_status() -> Value {
 // ------------------------------------------------------------------ Yapılandırma
 
 fn config_path() -> PathBuf {
-    std::env::args_os().nth(1).map(PathBuf::from)
+    std::env::args_os().nth(1).filter(|a| a != "--startup").map(PathBuf::from)
         .or_else(|| std::env::current_exe().ok().map(|p| p.with_file_name("actions.json")))
         .unwrap_or_default()
 }
@@ -2268,6 +2270,9 @@ fn discovery_loop(port: u16, discovery_port: u16) {
 }
 
 fn main() {
+    update::wait_previous();
+    if ui::restore_existing() {return;}
+
     // Prime the first CPU sample without blocking the first status request.
     CPU_SAMPLE.lock().unwrap().replace(cpu_times());
     // T3 Code and other Electron hosts may inject this flag into child

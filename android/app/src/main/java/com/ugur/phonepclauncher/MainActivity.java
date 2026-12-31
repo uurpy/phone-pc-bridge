@@ -161,6 +161,7 @@ public class MainActivity extends Activity {
     private TextView pageTitle;
     private GestureDetector pageSwipeDetector;
     private boolean pageSwipeBlocked;
+    private AppUpdates updates;
     private TextView pcEndpointText;
     private SeekBar backgroundBrightnessSeek;
     private SeekBar panelTransparencySeek;
@@ -267,6 +268,7 @@ public class MainActivity extends Activity {
         setupAppSection();
         setupDeckTileEditor();
         findViewById(R.id.deckNowPlaying).setOnClickListener(view -> showTab(PAGE_MEDIA));
+        updates = new AppUpdates(this);
         pcEndpointText = findViewById(R.id.pcEndpointText);
         backgroundBrightnessSeek = findViewById(R.id.backgroundBrightnessSeek);
         panelTransparencySeek = findViewById(R.id.panelTransparencySeek);
@@ -2647,6 +2649,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         resumed = true;
+        updates.resume();
         nextStatus = nextRunning = nextVolume = nextObs = 0;
         pollTick.run();
         syncClockTicker();
@@ -2656,6 +2659,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         resetMouse();
         resumed = false;
+        updates.pause();
         uiHandler.removeCallbacks(pollTick);
         uiHandler.removeCallbacks(clockTicker);
         super.onPause();
@@ -2667,6 +2671,7 @@ public class MainActivity extends Activity {
         uiHandler.removeCallbacks(hideActionToast);
         polls.shutdownNow();
         executor.shutdownNow();
+        updates.close();
         mouseExecutor.shutdown();
         wallpaperGeneration++;
         imageLoader.shutdownNow();
