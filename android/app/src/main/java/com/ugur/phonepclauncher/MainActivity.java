@@ -56,10 +56,8 @@ import java.net.SocketTimeoutException;
 import java.net.URLEncoder;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Calendar;
 import java.util.Enumeration;
 import java.util.HashSet;
 import java.util.HashMap;
@@ -134,25 +132,11 @@ public class MainActivity extends Activity {
     // Landscape Xeneon-style deck views (null in portrait placeholder)
     private View landscapeDeck;
     private boolean hasLandscapeDeck = false;
-    private TextView flipH1, flipH2, flipM1, flipM2, flipS1, flipS2;
-    private TextView flipColon1, flipColon2;
-    private TextView landDateLine, landWeekdayText, landDayNumText, landMonthYearText;
-    private MiniCalendarView landMiniCalendar;
     private TextView landStatusChip;
     private ProgressBar landCpuBar, landRamBar, landMediaProgress;
     private TextView landCpuText, landRamText, landRamDetailText;
     private TextView landMediaTitle, landMediaSub, landMediaPos, landMediaDur;
     private Button landPlayPause;
-    private boolean clockColonVisible = true;
-    private final Runnable clockTicker = new Runnable() {
-        @Override
-        public void run() {
-            updateClockUi();
-            if (isLandscapeDeckActive()) {
-                uiHandler.postDelayed(this, 1000);
-            }
-        }
-    };
     private TextView cpuText;
     private TextView ramText;
     private TextView microphoneText;
@@ -177,7 +161,11 @@ public class MainActivity extends Activity {
     private Button deckEditToggleButton;
     private boolean deckEditMode;
     private LinearLayout appScrollContent;
-    private static final int SHORTCUT_COLUMNS = 5;
+    private int shortcutColumns() {
+        int width = getResources().getConfiguration().screenWidthDp;
+        if (isLandscapeOrientation()) width = width * 46 / 100;
+        return Math.max(3, Math.min(6, (width - 24) / 72));
+    }
     private final ArrayList<String> addedAppActions = new ArrayList<>();
     private static final String PREF_ADDED_APP_ACTIONS = "added_app_actions";
     private static final String PREF_ADDED_APP_NAMES = "added_app_names";
@@ -192,9 +180,9 @@ public class MainActivity extends Activity {
     private LinearLayout deckRunningAppsList;
     private LinearLayout landRunningAppsList;
     private View landRunningAppsPanel;
-    private static final String[] DECK_TILE_KEYS = {"telemetry", "media", "calendar", "quick", "apps", "nav"};
+    private static final String[] DECK_TILE_KEYS = {"telemetry", "media", "quick", "apps", "nav"};
     private static final int[] DECK_TILE_IDS = {
-            R.id.landTelemetryCard, R.id.landMediaCard, R.id.landCalendarCard,
+            R.id.landTelemetryCard, R.id.landMediaCard,
             R.id.landQuickGroup, R.id.landAppsGroup, R.id.landNavGroup
     };
     private EditText keyboardInput;
@@ -485,6 +473,17 @@ public class MainActivity extends Activity {
             try { decoded = decodeWallpaper(uri, Math.min(2560, edge)); }
             catch (Exception ignored) { }
             Bitmap result = decoded;
+            int[] levels = new int[256];
+            if (result != null && result.getConfig() != Bitmap.Config.HARDWARE) {
+                for (int i = 0; i < levels.length; i++) {
+                    int c = result.getPixel((2 * (i % 16) + 1) * result.getWidth() / 32,
+                            (2 * (i / 16) + 1) * result.getHeight() / 32);
+                    levels[i] = (54 * android.graphics.Color.red(c) + 183 * android.graphics.Color.green(c)
+                            + 19 * android.graphics.Color.blue(c)) / 256;
+                }
+                java.util.Arrays.sort(levels);
+            }
+            float gain = Math.min(1f, 82f / Math.max(1, levels[243]));
             runOnUiThread(() -> {
                 if (generation != wallpaperGeneration || isDestroyed()) return;
                 if (result == null) {
@@ -508,6 +507,9 @@ public class MainActivity extends Activity {
                         return;
                     }
                 }
+                // Limit bright highlights while preserving the user's brightness slider.
+                wallpaper.setColorFilter(new android.graphics.ColorMatrixColorFilter(
+                        new float[]{gain,0,0,0,0, 0,gain,0,0,0, 0,0,gain,0,0, 0,0,0,1,0}));
                 wallpaper.setImageBitmap(result);
                 updateWallpaperControls(true);
             });
@@ -574,14 +576,23 @@ public class MainActivity extends Activity {
         add.setTextColor(getColor(R.color.deck_amber));
         add.setBackgroundResource(R.drawable.bg_deck_key_accent);
         add.setOnClickListener(view -> openAddMenu());
-        group.addView(add, new LinearLayout.LayoutParams(-1, dp(48)));
+        if (landscape) {
+            add.setText("+");
+            add.setTextSize(22);
+            add.setContentDescription(getString(R.string.add_app_or_link));
+            group.setOrientation(LinearLayout.HORIZONTAL);
+            group.setGravity(Gravity.CENTER_VERTICAL);
+            group.addView(add, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        } else {
+            group.addView(add, new LinearLayout.LayoutParams(-1, dp(48)));
+        }
 
         appScrollContent = new LinearLayout(this);
         appScrollContent.setOrientation(LinearLayout.VERTICAL);
         if (landscape) {
             ScrollView scroll = new ScrollView(this);
             scroll.addView(appScrollContent, new FrameLayout.LayoutParams(-1, -2));
-            group.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+            group.addView(scroll, new LinearLayout.LayoutParams(0, -1, 1f));
         } else {
             group.addView(appScrollContent, new LinearLayout.LayoutParams(-1, -2));
         }
@@ -600,7 +611,7 @@ public class MainActivity extends Activity {
         tile.setGravity(Gravity.CENTER);
         tile.setTag(action);
         tile.setBackgroundResource(R.drawable.bg_deck_icon_tile);
-        tile.setPadding(dp(4), dp(6), dp(4), dp(6));
+        tile.setPadding(dp(2), dp(3), dp(2), dp(3));
         tile.setClickable(true);
         tile.setFocusable(true);
         String label = labelForAction(action);
@@ -614,7 +625,7 @@ public class MainActivity extends Activity {
         TextView caption = new TextView(this);
         caption.setTag("tile-label");
         caption.setText(label);
-        caption.setTextSize(10);
+        caption.setTextSize(11);
         caption.setTextColor(getColor(R.color.deck_text));
         caption.setShadowLayer(dp(3), 0, dp(1), 0xFF000000);
         caption.setGravity(Gravity.CENTER);
@@ -625,7 +636,7 @@ public class MainActivity extends Activity {
         tile.addView(caption, captionParams);
 
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -1, 1f);
-        params.setMargins(dp(4), dp(4), dp(4), dp(4));
+        params.setMargins(dp(2), dp(2), dp(2), dp(2));
         row.addView(tile, params);
         tile.setOnClickListener(view -> {
             String currentLabel = labelForAction(action);
@@ -725,7 +736,7 @@ public class MainActivity extends Activity {
         appScrollContent.removeAllViews();
         LinearLayout row = null;
         for (String id : addedAppActions) {
-            if (row == null || row.getChildCount() == SHORTCUT_COLUMNS) row = newDynamicAppRow();
+            if (row == null || row.getChildCount() == shortcutColumns()) row = newDynamicAppRow();
             row.addView(tiles.get(id));
         }
     }
@@ -853,7 +864,7 @@ public class MainActivity extends Activity {
         for (int i = appScrollContent.getChildCount() - 1; i >= 0; i--) {
             View child = appScrollContent.getChildAt(i);
             if (child instanceof LinearLayout && "dynamic-app-row".equals(child.getTag())
-                    && ((LinearLayout) child).getChildCount() < SHORTCUT_COLUMNS) {
+                    && ((LinearLayout) child).getChildCount() < shortcutColumns()) {
                 return (LinearLayout) child;
             }
         }
@@ -865,8 +876,9 @@ public class MainActivity extends Activity {
         row.setTag("dynamic-app-row");
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(5), dp(5), dp(5), dp(5));
-        appScrollContent.addView(row, new LinearLayout.LayoutParams(-1, dp(80)));
+        row.setWeightSum(shortcutColumns());
+        row.setMinimumHeight(dp(72));
+        appScrollContent.addView(row, new LinearLayout.LayoutParams(-1, -2));
         return row;
     }
 
@@ -1085,7 +1097,6 @@ public class MainActivity extends Activity {
         int id = parent.getId();
         if (id == R.id.landLeftColumn) return "phone-left";
         if (id == R.id.landRightColumn) return "phone-right";
-        if (id == R.id.landTabletColumnOne) return "tablet-one";
         if (id == R.id.landTabletColumnTwo) return "tablet-two";
         if (id == R.id.landTabletColumnThree) return "tablet-three";
         return "";
@@ -1097,7 +1108,6 @@ public class MainActivity extends Activity {
         switch (key) {
             case "phone-left": id = R.id.landLeftColumn; break;
             case "phone-right": id = R.id.landRightColumn; break;
-            case "tablet-one": id = R.id.landTabletColumnOne; break;
             case "tablet-two": id = R.id.landTabletColumnTwo; break;
             case "tablet-three": id = R.id.landTabletColumnThree; break;
             default: return null;
@@ -1127,7 +1137,7 @@ public class MainActivity extends Activity {
 
     private void saveDeckLayout() {
         StringBuilder saved = new StringBuilder();
-        String[] parents = {"phone-left", "phone-right", "tablet-one", "tablet-two", "tablet-three"};
+        String[] parents = {"phone-left", "phone-right", "tablet-two", "tablet-three"};
         for (String parentKey : parents) {
             ViewGroup parent = deckParent(parentKey);
             if (parent == null) continue;
@@ -1246,18 +1256,6 @@ public class MainActivity extends Activity {
         if (!hasLandscapeDeck) {
             return;
         }
-        flipH2 = landscapeDeck.findViewById(R.id.flipH2);
-        flipM1 = landscapeDeck.findViewById(R.id.flipM1);
-        flipM2 = landscapeDeck.findViewById(R.id.flipM2);
-        flipS1 = landscapeDeck.findViewById(R.id.flipS1);
-        flipS2 = landscapeDeck.findViewById(R.id.flipS2);
-        flipColon1 = landscapeDeck.findViewById(R.id.flipColon1);
-        flipColon2 = landscapeDeck.findViewById(R.id.flipColon2);
-        landDateLine = landscapeDeck.findViewById(R.id.landDateLine);
-        landWeekdayText = landscapeDeck.findViewById(R.id.landWeekdayText);
-        landDayNumText = landscapeDeck.findViewById(R.id.landDayNumText);
-        landMonthYearText = landscapeDeck.findViewById(R.id.landMonthYearText);
-        landMiniCalendar = landscapeDeck.findViewById(R.id.landMiniCalendar);
         landStatusChip = landscapeDeck.findViewById(R.id.landStatusChip);
         landCpuBar = landscapeDeck.findViewById(R.id.landCpuBar);
         landRamBar = landscapeDeck.findViewById(R.id.landRamBar);
@@ -1317,48 +1315,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void updateClockUi() {
-        if (!hasLandscapeDeck) {
-            return;
-        }
-        Calendar now = Calendar.getInstance();
-        int h = now.get(Calendar.HOUR_OF_DAY);
-        int m = now.get(Calendar.MINUTE);
-        int s = now.get(Calendar.SECOND);
-        flipH1.setText(String.valueOf(h / 10));
-        flipH2.setText(String.valueOf(h % 10));
-        flipM1.setText(String.valueOf(m / 10));
-        flipM2.setText(String.valueOf(m % 10));
-        flipS1.setText(String.valueOf(s / 10));
-        flipS2.setText(String.valueOf(s % 10));
-        clockColonVisible = !clockColonVisible;
-        float colonAlpha = clockColonVisible ? 1.0f : 0.35f;
-        if (flipColon1 != null) flipColon1.setAlpha(colonAlpha);
-        if (flipColon2 != null) flipColon2.setAlpha(colonAlpha);
-
-        Locale tr = new Locale("tr", "TR");
-        String weekday = new SimpleDateFormat("EEEE", tr).format(now.getTime()).toUpperCase(tr);
-        String dayMonth = new SimpleDateFormat("d MMMM", tr).format(now.getTime()).toUpperCase(tr);
-        String monthYear = new SimpleDateFormat("MMMM yyyy", tr).format(now.getTime()).toUpperCase(tr);
-        if (landDateLine != null) {
-            landDateLine.setText(weekday + " · " + dayMonth);
-        }
-        if (landWeekdayText != null) {
-            landWeekdayText.setText(weekday);
-        }
-        if (landDayNumText != null) {
-            landDayNumText.setText(String.valueOf(now.get(Calendar.DAY_OF_MONTH)));
-        }
-        if (landMonthYearText != null) {
-            landMonthYearText.setText(monthYear);
-        }
-        if (landMiniCalendar != null) {
-            landMiniCalendar.refreshDate();
-        }
-    }
-
-    private void syncClockTicker() {
-        uiHandler.removeCallbacks(clockTicker);
+    private void syncDeckScreenAwake() {
         if (isLandscapeDeckActive()) {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         } else {
@@ -1408,7 +1365,7 @@ public class MainActivity extends Activity {
         if (!landDeck) {
             rootScroll.post(() -> rootScroll.scrollTo(0, 0));
         }
-        syncClockTicker();
+        syncDeckScreenAwake();
         if (page != PAGE_DECK) hideLandRunningApps();
         nextRunning = nextVolume = nextObs = 0;
         if (resumed) pollVisiblePage(SystemClock.elapsedRealtime());
@@ -2295,6 +2252,28 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void showFullPad() {
+        android.app.Dialog dialog = new android.app.Dialog(this,
+                android.R.style.Theme_Material_NoActionBar_Fullscreen);
+        FrameLayout frame = new FrameLayout(this);
+        TouchSurface surface = new TouchSurface(this, null);
+        surface.setContentDescription(getString(R.string.mouse_touchpad_label));
+        bindGestures(surface);
+        frame.addView(surface, new FrameLayout.LayoutParams(-1, -1));
+        Button exit = new Button(this);
+        exit.setText("Küçült");
+        exit.setAllCaps(false);
+        exit.setBackgroundResource(R.drawable.bg_deck_key);
+        exit.setTextColor(getColor(R.color.deck_text));
+        exit.setOnClickListener(v -> dialog.dismiss());
+        FrameLayout.LayoutParams pos = new FrameLayout.LayoutParams(dp(92), dp(48),
+                Gravity.END | Gravity.TOP);
+        pos.setMargins(dp(12), dp(12), dp(12), dp(12));
+        frame.addView(exit, pos);
+        dialog.setContentView(frame);
+        dialog.show();
+    }
+
     private void bindMouseTouchpad(TouchSurface pad) {
         rootScroll.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if (v.getHeight() == 0) return;
@@ -2306,6 +2285,10 @@ public class MainActivity extends Activity {
                 pad.setLayoutParams(params);
             }
         });
+        bindGestures(pad);
+    }
+
+    private void bindGestures(TouchSurface pad) {
         pad.setOnClickListener(v -> {
             v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
             mouseClick("left");
@@ -2647,6 +2630,11 @@ public class MainActivity extends Activity {
             Button close = new Button(this);
             close.setText(R.string.running_apps_close);
             close.setTextSize(12f);
+            close.setAllCaps(false);
+            close.setBackgroundResource(R.drawable.bg_deck_key_danger);
+            close.setTextColor(getColor(R.color.deck_danger));
+            close.setMinHeight(dp(48));
+            close.setContentDescription(name + " kapat");
             close.setOnClickListener(view -> closeDeckRunningApp(name, pid, hwnd, server, close));
             row.addView(label);
             row.addView(close);
@@ -2849,7 +2837,7 @@ public class MainActivity extends Activity {
         nextStatus = nextRunning = nextVolume = nextObs = 0;
         pollTick.run();
         drawTimeline();
-        syncClockTicker();
+        syncDeckScreenAwake();
     }
 
     @Override
@@ -2858,14 +2846,12 @@ public class MainActivity extends Activity {
         resumed = false;
         updates.pause();
         uiHandler.removeCallbacks(pollTick);
-        uiHandler.removeCallbacks(clockTicker);
         uiHandler.removeCallbacks(mediaTick);
         super.onPause();
     }
 
     @Override
     protected void onDestroy() {
-        uiHandler.removeCallbacks(clockTicker);
         uiHandler.removeCallbacks(hideActionToast);
         polls.shutdownNow();
         executor.shutdownNow();
